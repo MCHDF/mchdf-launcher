@@ -29,17 +29,22 @@ const step = async (name, run) => { const t = Date.now(); await run(); console.l
 
 try {
   await open();
-  await step('서버 상태와 첫 화면', async () => { await see('15명 접속 중'); await shot('1-home'); });
+  await step('서버 상태와 첫 화면', async () => { await see('15명 접속 중'); await page.locator('.model[data-ready=true] canvas.guest').waitFor(); await shot('1-home'); });
   await step('접속자 목록을 펼치고 접는다', async () => {
-    const button = page.locator('.net button'), open = (on) => page.locator(`.who[data-open=${on}]`).waitFor({ state: 'attached' }); await button.click(); await open(true); await see('Player_01'); await see('외 3명이 더 있어요'); assert.equal(await page.locator('.who li').count(), 12);
+    const button = page.locator('.net button').first(), open = (on) => page.locator(`.who[data-open=${on}]`).waitFor({ state: 'attached' }); await button.click(); await open(true); await see('Player_01'); await see('외 3명이 더 있어요'); assert.equal(await page.locator('.who li').count(), 12);
     // 얼굴은 한 명씩 받아서 차례로 바뀌어요.
     await page.locator('.who li:last-child img[src^="data:image/png"]').waitFor(); assert.equal(f.o.hits.filter((p) => p.startsWith('/sessions/')).length, 12); assert.equal(await page.locator('.who li img').evaluateAll((all) => all.every((i) => i.naturalWidth === 8)), true); await shot('1-players');
     await page.keyboard.press('Escape'); await open(false); await button.click(); await open(true); await page.mouse.click(300, 600); await open(false);
   });
+  await step('새로고침하면 인원과 목록이 바뀌고, 처음 보는 사람만 물어본다', async () => {
+    await server.close(); server = await fakeServer(13, port, 'Paper 26.3', crowd(13)); await page.locator('.net button').first().click(); await press('접속 인원 새로고침'); await page.locator('.turn[aria-disabled=true]').waitFor();
+    await see('13명 접속 중'); await page.locator('.who li:last-child', { hasText: 'Player_13' }).locator('img[src^="data:image/png"]').waitFor(); assert.equal(f.o.hits.filter((p) => p.startsWith('/sessions/')).length, 13);
+    await page.locator('.turn[aria-disabled=false]').waitFor(); await shot('1-refreshed'); await page.keyboard.press('Escape');
+  });
   await step('앱 등록 전에는 로그인할 수 없다고 알린다', async () => { await press('로그인'); await title('아직 로그인할 수 없어요'); await shot('2-not-ready'); await press('확인'); await closed(); });
   await app.close(); f.o.clientId = 'client'; f.o.revision++; await open();
   await step('로그인 창을 닫으면 팝업', async () => { await press('로그인'); await loginWindow((w) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.isModal()).close())); await title('로그인을 마치지 못했어요'); });
-  await step('다시 로그인', async () => { await press('다시 로그인'); await loginWindow((w) => w.click('#ok')); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await page.locator('canvas.model[data-ready=true]').waitFor(); await shot('3-signed-in'); });
+  await step('다시 로그인', async () => { await press('다시 로그인'); await loginWindow((w) => w.click('#ok')); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await page.locator('canvas.model[data-ready=true]').waitFor(); assert.equal(await page.locator('canvas.guest').count(), 0); await shot('3-signed-in'); });
   await step('설치하고 게임 실행, 서버로 바로 접속', async () => {
     f.o.slow = 1500; f.o.slowName = 'client.jar'; await press('게임 시작'); await see('설치 중'); await see('받는 중'); await shot('4-installing'); await see('게임 실행 중'); f.o.slow = 0;
     const args = await readFile(join(dir, 'launched.txt'), 'utf8'); assert.match(args, new RegExp(`--quickPlayMultiplayer 127.0.0.1:${port}`)); assert.match(args, /--accessToken token-mc/);
@@ -62,7 +67,7 @@ try {
     await press('게임만 켜기'); await see('게임 실행 중'); assert.doesNotMatch(await readFile(join(dir, 'launched.txt'), 'utf8'), /quickPlay/);
     assert.match(await readFile(join(dir, 'options.txt'), 'utf8'), /fullscreen:true/); assert.match(await readFile(join(dir, 'config/iris.properties'), 'utf8'), /BSL-10\.zip\nenableShaders=true/); await see('게임 시작');
   });
-  await step('다시 켜도 로그인과 설정이 남아 있다', async () => { await app.close(); server = await fakeServer(3, port, 'Paper 26.3', crowd(3)); await open(); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await see('3명 접속 중'); assert.equal(await page.locator('.who li img[src^="data:image/png"]').count(), 3); assert.equal(f.o.hits.filter((p) => p.startsWith('/sessions/')).length, 12); await press('셰이더'); await page.locator('.pick[aria-pressed=true]', { hasText: 'BSL' }).waitFor(); await press('셰이더 닫기'); await page.waitForTimeout(400); });
+  await step('다시 켜도 로그인과 설정이 남아 있다', async () => { await app.close(); server = await fakeServer(3, port, 'Paper 26.3', crowd(3)); await open(); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await see('3명 접속 중'); assert.equal(await page.locator('.who li img[src^="data:image/png"]').count(), 3); assert.equal(f.o.hits.filter((p) => p.startsWith('/sessions/')).length, 13); await press('셰이더'); await page.locator('.pick[aria-pressed=true]', { hasText: 'BSL' }).waitFor(); await press('셰이더 닫기'); await page.waitForTimeout(400); });
   await step('켤 때 새 모드를 찾아 받는다', async () => { await app.close(); f.o.iris = '2.0'; await open(); for (let n = 0; n < 100 && !(await readFile(join(dir, 'mods/iris-2.0.jar')).catch(() => null)); n++) await page.waitForTimeout(100); await see('게임 시작'); await readFile(join(dir, 'mods/iris-2.0.jar')); });
   await step('서버 버전이 바뀌었는데 Fabric이 없으면 알리고, 혼자서는 할 수 있다', async () => {
     await app.close(); await server.close(); server = await fakeServer(5, port, 'Paper 26.4'); await open(); await title('아직 접속할 수 없어요'); await see('서버가 26.4 버전으로'); await shot('10-not-yet');
@@ -79,7 +84,7 @@ try {
     f.o.badRelease = false; await app.close(); await open(); await title('새 런처가 나왔어요'); f.o.slow = 5000; f.o.slowName = 'setup.exe'; const gone = app.waitForEvent('close'); await press('업데이트'); await title('런처를 업데이트하고 있어요'); await shot('15-launcher-loading'); await gone; f.o.slow = 0;
     let args = ''; for (let n = 0; n < 20 && !args; n++) { args = await readFile(join(userData, 'update/installed.txt'), 'utf8').catch(() => ''); await new Promise((r) => setTimeout(r, 100)); } assert.equal(args.trim(), '--updated /S --force-run'); f.o.release = null; await open(); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor();
   });
-  await step('로그아웃', async () => { await press('MCHDF'); await press('로그아웃'); await page.getByRole('button', { name: '로그인', exact: true }).waitFor(); });
+  await step('로그아웃', async () => { await press('MCHDF'); await press('로그아웃'); await page.getByRole('button', { name: '로그인', exact: true }).waitFor(); await page.locator('.model[data-ready=true] canvas.guest').waitFor(); await shot('16-signed-out'); });
   await step('로그아웃하면 저장된 로그인 정보가 지워진다', async () => { assert.equal(await readFile(join(userData, 'account.bin')).then(() => 1, () => 0), 0); });
   console.log('모두 통과');
 } catch (e) { await page?.screenshot({ path: join(shots ?? root, 'failed.png') }).catch(() => {}); console.error(e, '\n', logs.filter((l) => !/dbus|gpu|vaapi|gl_|GL Driver/i.test(l)).slice(-15).join('')); process.exitCode = 1; }

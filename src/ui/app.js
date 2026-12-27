@@ -11,28 +11,60 @@ const WAITS = ['launcher', 'missing', 'notYet'], waiting = [];
 const MODS = { 'fabric-api': 'Fabric API', iris: 'Iris(셰이더)', sodium: 'Sodium', lithium: 'Lithium', 'ferrite-core': 'FerriteCore', immediatelyfast: 'ImmediatelyFast', 'dynamic-fps': 'Dynamic FPS', jei: 'JEI', appleskin: 'AppleSkin', 'chat-heads': 'Chat Heads' };
 
 let s = await window.launcher.do('state'), view = {}, page;
-const ui = { page: 'home', open: false, leaving: false, noModel: false, pop: null, shown: null, want: null, asking: false, copied: false, people: false };
-const el = {}, timers = {};
+const ui = { page: 'home', open: false, leaving: false, noModel: false, pop: null, shown: null, want: null, asking: false, copied: false, people: false, turning: false, guestLeaving: false };
+const el = { landAt: 0 }, timers = {};
 const later = (name, f, ms) => { clearTimeout(timers[name]); timers[name] = setTimeout(f, ms); };
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function change(next) { Object.assign(ui, next); draw(); }
 
 // ── 캐릭터: 로그인한 계정의 스킨과 망토 ──────────
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function stand(canvas) {
+  const v = new window.skinview3d.SkinViewer({ canvas, width: 361, height: 440, fov: 18, zoom: .86 });
+  v.globalLight.intensity = 3; v.cameraLight.intensity = .9; v.playerWrapper.rotation.y = -.42;
+  v.controls.enableZoom = v.controls.enablePan = false; v.controls.minPolarAngle = v.controls.maxPolarAngle = Math.PI / 2;
+  return v;
+}
 let viewer = null;
 async function model(canvas) {
   viewer?.dispose(); viewer = null; el.model = canvas;
   if (!canvas || !s.skin?.skin) return;
   const { skin, cape, slim } = s.skin;
   try {
-    const v = viewer = new window.skinview3d.SkinViewer({ canvas, width: 361, height: 440, fov: 18, zoom: .86 });
-    v.globalLight.intensity = 3; v.cameraLight.intensity = .9; v.playerWrapper.rotation.y = -.42;
-    v.controls.enableZoom = v.controls.enablePan = false; v.controls.minPolarAngle = v.controls.maxPolarAngle = Math.PI / 2;
+    const v = viewer = stand(canvas);
     await v.loadSkin(skin, { model: slim ? 'slim' : 'default' });
     if (cape) await v.loadCape(cape);
+    // 물음표 캐릭터가 사라진 다음에 나타나요.
+    await wait(Math.max(0, el.landAt - Date.now()));
     if (el.model !== canvas) return;
     if (!still()) v.animation = new window.skinview3d.IdleAnimation();
     canvas.dataset.ready = 'true';
   } catch (e) { console.error('model', e); if (el.model === canvas) change({ noModel: true }); }
+}
+
+// ── 로그인 전 캐릭터: 스킨을 아직 몰라서 회색 몸에 물음표를 그려요 ──
+const MARK = ['.####.', '##..##', '....##', '...##.', '..##..', '..##..', '......', '..##..'];
+function unknownSkin() {
+  const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), g = c.getContext('2d');
+  const box = (color, ...r) => { g.fillStyle = color; g.fillRect(...r); };
+  box('#8F8A99', 0, 0, 32, 16); box('#7F7A8A', 16, 16, 24, 16);
+  for (const [x, y] of [[40, 16], [32, 48]]) box('#8A8594', x, y, 16, 16);
+  for (const [x, y] of [[0, 16], [16, 48]]) box('#6F6A7A', x, y, 16, 16);
+  // 앞과 뒤에 모두 그려서, 돌려 봐도 물음표가 보여요.
+  for (const at of [20, 32]) MARK.forEach((row, y) => [...row].forEach((k, x) => { if (k === '#') box('#FFFFFF', at + 1 + x, 22 + y, 1, 1); }));
+  return c;
+}
+let stranger = null;
+async function guest(canvas) {
+  stranger?.dispose(); stranger = null; el.guest = canvas;
+  if (!canvas) return;
+  try {
+    const v = stranger = stand(canvas);
+    await v.loadSkin(unknownSkin(), { model: 'default' });
+    if (el.guest !== canvas) return;
+    if (!still()) v.animation = new window.skinview3d.IdleAnimation();
+    canvas.parentElement.dataset.ready = 'true';
+  } catch (e) { console.error('guest', e); }
 }
 
 // ── 팝업 ─────────────────────────────────
@@ -87,9 +119,11 @@ function watchShader(before) {
 }
 
 const actions = {
-  stageRef: (x) => { el.stage = x; }, blurRef: (x) => { el.blur = x; }, popRef: (x) => { el.pop = x; }, settingsRef: (x) => { el.settings = x; }, shaderRef: (x) => { el.shaders = x; }, gearRef: (x) => { el.gear = x; }, photoRef: (x) => { el.photo = x; }, modelRef: model,
+  stageRef: (x) => { el.stage = x; }, blurRef: (x) => { el.blur = x; }, popRef: (x) => { el.pop = x; }, settingsRef: (x) => { el.settings = x; }, shaderRef: (x) => { el.shaders = x; }, gearRef: (x) => { el.gear = x; }, photoRef: (x) => { el.photo = x; }, modelRef: model, guestRef: guest,
   play: () => { if (view.busy !== 'true') run(s.account ? 'play' : 'signIn'); }, signIn: () => run('signIn'),
   toggle: () => change({ open: !ui.open }), close: () => change({ open: false }), change: () => leaveThen('signIn'), signOut: () => leaveThen('signOut'),
+  // 서버에 다시 물어봐요. 얼굴은 처음 보는 사람만 새로 받아요. 아이콘은 한 바퀴를 다 돌고 멈춰요.
+  refresh: async () => { if (ui.turning) return; const t = Date.now(); change({ turning: true }); await run('look'); const spent = Date.now() - t; await wait(Math.max(1, Math.ceil(spent / 700)) * 700 - spent); change({ turning: false }); },
   whoRef: (x) => { el.who = x; }, whoToggle: () => change({ people: !ui.people, open: false }), whoClose: () => change({ people: false }), whoKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); change({ people: false }); } },
   onKey: (e) => { if (e.key === 'Escape') { const box = e.currentTarget; change({ open: false }); box.querySelector('button').focus(); } },
   closePage: () => go('home'), toggleSettings: () => go(ui.page === 'settings' ? 'home' : 'settings'), toggleShader: () => go(ui.page === 'shader' ? 'home' : 'shader'), pageKey: (e) => { if (e.key === 'Escape') go('home'); },
@@ -130,7 +164,7 @@ function values() {
   // 진행 중에는 밑에 깔린 버튼도 어둡게 해서 가장자리로 흰색이 비치지 않게 해요.
   [v.underColor, v.underEdge] = { run: ['#352D40', '#1F1927'], fail: ['#8E2A1E', '#5E1A12'] }[stage] ?? [v.playColor, v.playEdge];
 
-  Object.assign(v, { modelLive: !ui.noModel && (ui.leaving || !!(into && s.skin?.skin && s.skin.id === account.id)), leaving: String(ui.leaving), open: ui.open && into, expanded: String(!!(ui.open && into)) });
+  Object.assign(v, { modelLive: !ui.noModel && (ui.leaving || !!(into && s.skin?.skin && s.skin.id === account.id)), leaving: String(ui.leaving), guestLive: ui.guestLeaving || !into && !ui.leaving, guestLeaving: String(ui.guestLeaving), turning: String(ui.turning), open: ui.open && into, expanded: String(!!(ui.open && into)) });
   Object.assign(v, { onPage: String(!home), inSettings: String(ui.page === 'settings'), inShader: String(ui.page === 'shader'), showLogin: !account && !signing && home, showWait: signing && home, showName: into && home });
 
   const mem = set.memory, { best, max } = limits, working = ['check', 'run', 'open', 'play'].includes(stage) || check.stage === 'move', checking = check.stage === 'run';
@@ -149,7 +183,7 @@ function draw() { view = values(); page.update(view); people(); lock(); }
 view = values(); page = bind(document.body, () => view); page.update(view); page.on(); people(); lock();
 document.documentElement.hidden = false;
 new Slides(el.stage, el.blur);
-window.launcher.on('state', (next) => { const before = s.shader; if (next.skin !== s.skin) ui.noModel = false; if (!next.server.list.length) ui.people = false; s = next; watchShader(before); draw(); });
+window.launcher.on('state', (next) => { const before = s.shader, inside = (x) => !!x.account && !x.signing; if (inside(next) && !inside(s) && !still()) { ui.guestLeaving = true; el.landAt = Date.now() + 560; later('guest', () => change({ guestLeaving: false }), 560); } if (next.skin !== s.skin) ui.noModel = false; if (!next.server.list.length) ui.people = false; s = next; watchShader(before); draw(); });
 window.launcher.on('popup', openPop);
 s = await window.launcher.do('state'); draw();
 run('ready');

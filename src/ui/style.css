@@ -16,6 +16,12 @@ button{font:inherit}
 .model[data-ready=true]{opacity:1;animation:land .55s}
 @keyframes land{0%{opacity:0;transform:translateY(-70px);animation-timing-function:cubic-bezier(.5,0,.9,.6)}55%{opacity:1;transform:none;animation-timing-function:ease-out}72%{transform:translateY(-9px);animation-timing-function:ease-in}100%{transform:none}}
 .model[data-ready=true][data-leaving=true]{pointer-events:none;animation:leave .55s forwards}
+/* 로그인 전 캐릭터: 움직여도 바깥선 굵기가 늘 같도록 그려진 그림의 테두리를 넓혀요. */
+.guest{filter:url(#outline)}
+.turn path{transition:none!important}
+.turn[aria-disabled=true]{cursor:default!important}
+.turn[aria-disabled=true] svg{animation:turn .7s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
 @keyframes leave{0%{opacity:1;transform:none;animation-timing-function:ease-out}28%{transform:translateY(-9px);animation-timing-function:ease-in}45%{opacity:1;transform:none;animation-timing-function:cubic-bezier(.1,.4,.5,1)}100%{opacity:0;transform:translateY(-70px)}}
 .wave{display:flex;justify-content:center;align-items:center;gap:12px;height:100%}
 .wave i{width:10px;height:10px;background:currentColor;animation:wave 1.3s cubic-bezier(.37,0,.63,1) infinite}
@@ -75,7 +81,7 @@ a.pbtn,a.pbtn:hover{color:#FFFFFF}
 .load i{flex:1;height:16px;border-radius:4px;overflow:hidden;background:#17111F}
 .load i b{display:block;height:100%;background:#FFFFFF;transition:width .12s linear}
 .load>b{width:48px;font-size:18px;text-align:right;font-variant-numeric:tabular-nums}
-@media (prefers-reduced-motion:reduce){.chev path,.who,.who[data-open=true]{transition:none}.pop,.pop[data-on=true],.box,.pop[data-on=true] .box,.load i b{transition:none}}
+@media (prefers-reduced-motion:reduce){.turn[aria-disabled=true] svg{animation:none;opacity:.5}.chev path,.who,.who[data-open=true]{transition:none}.pop,.pop[data-on=true],.box,.pop[data-on=true] .box,.load i b{transition:none}}
 .veil{opacity:0;transition:opacity .25s ease-in}
 .veil[data-on=true]{opacity:1;transition:opacity .45s ease-out}
 .gear svg{transition:transform .5s cubic-bezier(.3,1.45,.45,1)}
