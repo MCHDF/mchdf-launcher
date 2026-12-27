@@ -42,7 +42,7 @@ npm start
 - `xvfb-run -a npm run smoke`: 실제 게임을 받아 첫 화면까지 켜 보기 (리눅스)
 - `npm run dist`: 윈도우 설치 파일 만들기
 
-푸시할 때마다 GitHub Actions가 위 검사를 모두 하고 설치 파일을 만들어요. `package.json`의 `version`을 올리고 `v1.0.0`처럼 태그를 푸시하면 Releases에 설치 파일이 올라가요.
+푸시할 때마다 GitHub Actions가 위 검사를 모두 하고 설치 파일을 만들어요. `package.json`의 `version`을 올리고 `v1.0.0`처럼 태그를 푸시하거나 GitHub에서 그 태그로 새 릴리즈를 만들면, 검사가 끝난 뒤 Releases에 설치 파일이 올라가요.
 
 ## 쓰인 것
 

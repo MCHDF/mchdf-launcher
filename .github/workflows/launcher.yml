@@ -93,7 +93,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: MCHDF-Launcher-Setup }
-      - run: gh release create "$TAG" ./*.exe --repo "$REPO" --title "MCHDF 런처 $TAG" --generate-notes
+      # GitHub 웹에서 릴리즈를 먼저 만들었으면 설치 파일만 붙여요.
+      - run: |
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then gh release upload "$TAG" ./*.exe --repo "$REPO" --clobber
+          else gh release create "$TAG" ./*.exe --repo "$REPO" --title "MCHDF 런처 $TAG" --generate-notes; fi
         env:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
