@@ -9,7 +9,8 @@ import { fake, fakeServer } from './fake.js';
 const require = createRequire(import.meta.url), { _electron } = require('playwright');
 const shots = process.argv[2]; if (shots) await mkdir(shots, { recursive: true });
 const root = await mkdtemp(join(tmpdir(), 'mchdf-e2e-')), dir = join(root, 'game'), userData = join(root, 'user');
-let server = await fakeServer(12); const port = server.port, f = await fake({ port, clientId: '' });
+// 런처는 revision이 큰 쪽을 쓰므로, 가짜 설정은 저장소의 pack.json보다 항상 크게 둬요.
+let server = await fakeServer(12); const port = server.port, f = await fake({ port, clientId: '', revision: 100001 });
 const env = { ...process.env, FAKE_GAME_SECONDS: '2', MCHDF_TEST: JSON.stringify({ endpoints: f.endpoints, userData, dir }) };
 let app, page, logs = [];
 const open = async () => {
@@ -30,7 +31,7 @@ try {
   await open();
   await step('서버 상태와 첫 화면', async () => { await see('12명 접속 중'); await shot('1-home'); });
   await step('앱 등록 전에는 로그인할 수 없다고 알린다', async () => { await press('로그인'); await title('아직 로그인할 수 없어요'); await shot('2-not-ready'); await press('확인'); await closed(); });
-  await app.close(); f.o.clientId = 'client'; f.o.revision = 2; await open();
+  await app.close(); f.o.clientId = 'client'; f.o.revision++; await open();
   await step('로그인 창을 닫으면 팝업', async () => { await press('로그인'); await loginWindow((w) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.isModal()).close())); await title('로그인을 마치지 못했어요'); });
   await step('다시 로그인', async () => { await press('다시 로그인'); await loginWindow((w) => w.click('#ok')); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await page.locator('canvas.model[data-ready=true]').waitFor(); await shot('3-signed-in'); });
   await step('설치하고 게임 실행, 서버로 바로 접속', async () => {

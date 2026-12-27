@@ -105,5 +105,5 @@ test('작은 규칙들', async () => {
   assert.deepEqual(memoryLimits(16 * 2 ** 30), { max: 14, best: 8 }); assert.deepEqual(memoryLimits(8 * 2 ** 30), { max: 6, best: 4 }); assert.deepEqual(memoryLimits(4 * 2 ** 30), { max: 3, best: 3 });
   assert.deepEqual(clean({ memory: 99, shader: 'x', full: 'y' }, { max: 14, best: 8 }, 'D'), { memory: 14, full: false, join: true, hide: true, shader: 'off', dir: 'D' });
   assert.ok(valid(JSON.parse(await readFile(new URL('../pack.json', import.meta.url), 'utf8')))); assert.ok(!valid({ ...f.pack(), minecraft: '../x' }));
-  f.o.revision = 5; assert.equal((await loadPack(join(dir, 'pack.json'))).revision, 5); f.o.down = () => true; assert.equal((await loadPack(join(dir, 'pack.json'))).revision, 5, '인터넷이 끊기면 마지막으로 받은 것');
+  f.o.revision = 100005; assert.equal((await loadPack(join(dir, 'pack.json'))).revision, 100005); f.o.down = () => true; assert.equal((await loadPack(join(dir, 'pack.json'))).revision, 100005, '인터넷이 끊기면 마지막으로 받은 것');
 });
