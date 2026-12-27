@@ -36,7 +36,7 @@ export async function ping(server, timeout = 5000) {
         const len = readVarint(buf, 0); if (!len || buf.length < len[1] + len[0]) return;
         const id = readVarint(buf, len[1]), size = readVarint(buf, id[1]);
         const s = JSON.parse(buf.subarray(size[1], size[1] + size[0]).toString());
-        end(ok, { players: Math.max(0, Number(s.players?.online) || 0) });
+        end(ok, { players: Math.max(0, Number(s.players?.online) || 0), version: String(s.version?.name ?? '') });
       } catch (e) { end(no, e); }
     });
   });

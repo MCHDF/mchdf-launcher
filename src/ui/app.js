@@ -6,6 +6,10 @@ const run = (name, ...args) => window.launcher.do(name, ...args).catch((e) => co
 const SERVER = { open: ['', '#6FCF5B'], wait: ['서버 확인 중', '#FFD24A'], closed: ['서버 닫힘', '#FF7A68'], offline: ['인터넷 끊김', '#FF7A68'] };
 const SHADERS = { off: '끔', sildurs: "Sildur's", bsl: 'BSL', complementary: 'Complementary', rethinking: 'Rethinking Voxels' };
 
+// 저절로 뜨는 안내 팝업
+const WAITS = ['launcher', 'missing', 'notYet'], waiting = [];
+const MODS = { 'fabric-api': 'Fabric API', iris: 'Iris(셰이더)', sodium: 'Sodium', lithium: 'Lithium', 'ferrite-core': 'FerriteCore', immediatelyfast: 'ImmediatelyFast', 'dynamic-fps': 'Dynamic FPS', jei: 'JEI', appleskin: 'AppleSkin', 'chat-heads': 'Chat Heads' };
+
 let s = await window.launcher.do('state'), view = {}, page;
 const ui = { page: 'home', open: false, leaving: false, noModel: false, pop: null, shown: null, want: null, asking: false, copied: false };
 const el = {}, timers = {};
@@ -33,6 +37,8 @@ async function model(canvas) {
 
 // ── 팝업 ─────────────────────────────────
 function openPop(id) {
+  // 다른 팝업을 보고 있으면 닫을 때까지 기다렸다가 띄워요.
+  if (ui.pop && ui.pop !== 'loading' && WAITS.includes(id)) { if (ui.pop !== id && !waiting.includes(id)) waiting.push(id); return; }
   if (!ui.pop) el.from = document.activeElement;
   change({ pop: id, shown: id, open: false, asking: false, copied: false });
   setTimeout(() => el.pop.querySelector('.box').focus({ preventScroll: true }), 60);
@@ -41,6 +47,7 @@ function closePop() {
   if (!ui.pop) return;
   change({ pop: null, asking: false });
   const back = el.from; el.from = null;
+  if (waiting.length) later('next', () => { if (!ui.pop) openPop(waiting.shift()); }, 400);
   setTimeout(() => { if (back?.isConnected) back.focus({ preventScroll: true, focusVisible: false }); }, 60);
 }
 // 팝업이 떠 있는 동안 뒤쪽 버튼은 눌리지도, Tab으로 옮겨 가지도 않게 해요. 창 버튼은 그대로 쓸 수 있어요.
@@ -75,8 +82,9 @@ const actions = {
   setMem: (e) => { s.settings.memory = Number(e.target.value); draw(); run('setting', 'memory', s.settings.memory); },
   openFolder: () => run('openFolder'), moveFolder: () => { if (view.working !== 'true') run('moveFolder'); }, check: () => { if (view.checkOff !== 'true') run('check'); },
   minimize: () => run('minimize'), quit: () => run('close'), buy: () => run('buy'),
-  popClose: () => { if (ui.pop === 'loading') run('stopShader'); closePop(); }, popKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); actions.popClose(); } },
+  popClose: () => { if (ui.pop === 'launcherLoad') return; if (ui.pop === 'loading') run('stopShader'); closePop(); }, popKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); actions.popClose(); } },
   popLogin: () => { closePop(); run('signIn'); }, popRestart: () => { closePop(); run('play'); }, popPlay: () => { closePop(); run('play', { alone: true }); }, popReget: () => { closePop(); run('shader', ui.want); },
+  popUpdate: () => { openPop('launcherLoad'); run('updateLauncher'); },
   popCheck: () => { el.from = null; closePop(); go('settings'); run('check'); },
   popCopy: async () => { await run('copyLog'); change({ copied: true }); later('copy', () => change({ copied: false }), 2000); },
   popAsk: async () => { if (ui.asking) return; change({ asking: true }); const [status] = await Promise.all([run('look'), new Promise((r) => setTimeout(r, 700))]); if (ui.pop !== 'server') return; if (status === 'open') { closePop(); run('play'); } else change({ asking: false }); },
@@ -97,26 +105,26 @@ function values() {
   const net = ui.asking ? 'wait' : s.server.status;
   Object.assign(v, { serverText: SERVER[net][0], serverColor: SERVER[net][1], serverWait: net === 'wait', serverOpen: String(net === 'open'), serverIsOpen: net === 'open', serverPlayers: s.server.players.toLocaleString('ko-KR') + '명 접속 중' });
 
-  Object.assign(v, { jobStage: stage, loading: stage === 'run' || stage === 'fail', opening: !signing && (stage === 'open' || stage === 'play'), openLabel: stage === 'play' ? '게임 실행 중' : '게임 여는 중', jobValue: Math.floor(at), jobPercent: Math.floor(at) + '%', jobClip: `inset(0 ${(100 - at).toFixed(2)}% 0 0)`,
+  Object.assign(v, { jobStage: stage, loading: stage === 'run' || stage === 'fail', opening: !signing && ['check', 'open', 'play'].includes(stage), openLabel: { check: '업데이트 확인 중', play: '게임 실행 중' }[stage] ?? '게임 여는 중', jobValue: Math.floor(at), jobPercent: Math.floor(at) + '%', jobClip: `inset(0 ${(100 - at).toFixed(2)}% 0 0)`,
     jobTitle: stage === 'fail' ? (at > 0 ? '이어서 받기' : '다시 시도') : job?.update ? '업데이트 중' : '설치 중',
     jobDetail: stage === 'fail' ? (job.reason === 'offline' ? '인터넷 연결이 끊겼어요' : '문제가 생겨서 멈췄어요') : !job?.total ? '받을 파일 확인하는 중' : job.got >= job.total ? '마무리하는 중' : `${job.group} 받는 중 ${mb(job.got)} / ${mb(job.total)}MB` });
-  Object.assign(v, { signingIn: signing, idle: !signing && stage === 'none', busy: String(signing || ['run', 'open', 'play'].includes(stage)), playLabel: signing ? '로그인 중' : { run: v.jobTitle, fail: v.jobTitle, open: v.openLabel, play: v.openLabel }[stage] ?? '게임 시작' });
+  Object.assign(v, { signingIn: signing, idle: !signing && stage === 'none', busy: String(signing || ['check', 'run', 'open', 'play'].includes(stage)), playLabel: signing ? '로그인 중' : { run: v.jobTitle, fail: v.jobTitle, check: v.openLabel, open: v.openLabel, play: v.openLabel }[stage] ?? '게임 시작' });
   // 진행 중에는 밑에 깔린 버튼도 어둡게 해서 가장자리로 흰색이 비치지 않게 해요.
   [v.underColor, v.underEdge] = { run: ['#352D40', '#1F1927'], fail: ['#8E2A1E', '#5E1A12'] }[stage] ?? [v.playColor, v.playEdge];
 
   Object.assign(v, { modelLive: !ui.noModel && (ui.leaving || !!(into && s.skin?.skin && s.skin.id === account.id)), leaving: String(ui.leaving), open: ui.open && into, expanded: String(!!(ui.open && into)) });
   Object.assign(v, { onPage: String(!home), inSettings: String(ui.page === 'settings'), inShader: String(ui.page === 'shader'), showLogin: !account && !signing && home, showWait: signing && home, showName: into && home });
 
-  const mem = set.memory, { best, max } = limits, working = ['run', 'open', 'play'].includes(stage) || check.stage === 'move', checking = check.stage === 'run';
+  const mem = set.memory, { best, max } = limits, working = ['check', 'run', 'open', 'play'].includes(stage) || check.stage === 'move', checking = check.stage === 'run';
   Object.assign(v, { mem, memMax: max, memText: mem + 'GB', memAt: String((mem - 2) / (max - 2)), memTip: mem < best - 2 ? `너무 적으면 게임이 자주 끊겨요. ${best}GB를 추천해요` : mem > best + 4 ? '너무 많이 할당하면 컴퓨터가 느려질 수 있어요' : `이 컴퓨터에는 ${best}GB를 추천해요`,
     working: String(working || checking), checkOff: String(working || checking), checkLabel: checking ? '검사하는 중' : ['ok', 'fail'].includes(check.stage) ? '다시 검사' : '검사하기',
-    checkTip: check.stage === 'move' ? '게임 폴더를 옮기고 있어요' : working ? '게임을 받거나 실행하는 동안에는 검사할 수 없어요' : checking ? '파일을 하나씩 확인하고 있어요' : check.stage === 'ok' ? (check.fixed ? `망가진 파일 ${check.fixed}개를 다시 받았어요` : '모두 정상이에요') : check.stage === 'none' ? '아직 받은 게임이 없어요. 게임 시작을 누르면 받아요' : check.stage === 'fail' ? '파일을 다시 받지 못했어요. 인터넷 연결을 확인해 주세요' : '게임이 켜지지 않을 때, 망가진 파일을 찾아 다시 받아요' });
+    checkTip: check.stage === 'move' ? '게임 폴더를 옮기고 있어요' : stage === 'check' ? '업데이트를 확인하고 있어요' : working ? '게임을 받거나 실행하는 동안에는 검사할 수 없어요' : checking ? '파일을 하나씩 확인하고 있어요' : check.stage === 'ok' ? (check.fixed ? `망가진 파일 ${check.fixed}개를 다시 받았어요` : '모두 정상이에요') : check.stage === 'none' ? '아직 받은 게임이 없어요. 게임 시작을 누르면 받아요' : check.stage === 'fail' ? '파일을 다시 받지 못했어요. 인터넷 연결을 확인해 주세요' : '게임이 켜지지 않을 때, 망가진 파일을 찾아 다시 받아요' });
   for (const [name, key, value] of CHOICES) v[name + 'On'] = String(set[key] === value);
   for (const k of Object.keys(SHADERS)) { const on = set.shader === k; v[k + 'Pick'] = String(on); v[k + 'Mark'] = on ? '사용 중' : '선택'; }
 
   // 팝업이 사라지는 동안에는 마지막 내용을 그대로 둬요.
   const p = s.shader?.p ?? (ui.pop ? 0 : 100);
-  return Object.assign(v, { popOn: String(!!ui.pop), popIs: { [ui.shown ?? 'none']: true }, popX: ui.shown !== 'loading', copyLabel: ui.copied ? '복사했어요' : '오류 기록 복사', asking: String(ui.asking), askLabel: ui.asking ? '확인하는 중' : '다시 확인', wantName: SHADERS[s.shader?.key ?? ui.want ?? 'off'], loadValue: p, loadText: p + '%' });
+  return Object.assign(v, { popOn: String(!!ui.pop), popIs: { [ui.shown ?? 'none']: true }, popX: !['loading', 'launcherLoad'].includes(ui.shown), game: s.game, missing: s.missing.map((m) => MODS[m] ?? m).join(', '), newVersion: s.release?.version ?? '', newValue: s.release?.p ?? 0, newText: (s.release?.p ?? 0) + '%', copyLabel: ui.copied ? '복사했어요' : '오류 기록 복사', asking: String(ui.asking), askLabel: ui.asking ? '확인하는 중' : '다시 확인', wantName: SHADERS[s.shader?.key ?? ui.want ?? 'off'], loadValue: p, loadText: p + '%' });
 }
 function draw() { view = values(); page.update(view); lock(); }
 
@@ -126,3 +134,4 @@ new Slides(el.stage, el.blur);
 window.launcher.on('state', (next) => { const before = s.shader; if (next.skin !== s.skin) ui.noModel = false; s = next; watchShader(before); draw(); });
 window.launcher.on('popup', openPop);
 s = await window.launcher.do('state'); draw();
+run('ready');

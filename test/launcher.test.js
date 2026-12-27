@@ -9,20 +9,21 @@ import { buildArgs, errorLog, writeOptions, writeServers } from '../src/main/gam
 import { allowed, install, mavenPath, readPlan, repair, safe } from '../src/main/install.js';
 import { loadPack, valid } from '../src/main/pack.js';
 import { ping } from '../src/main/ping.js';
-import { getShader, useShader } from '../src/main/shaders.js';
+import { getShader, updateShaders, useShader } from '../src/main/shaders.js';
 import { clean, memoryLimits } from '../src/main/store.js';
+import { findLauncher, newer, versionIn } from '../src/main/updates.js';
 import { fake, fakeServer } from './fake.js';
 
 let f, dir;
 before(async () => { f = await fake(); set(f.endpoints); });
 after(() => f.close());
-beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'mchdf-')); Object.assign(f.o, { revision: 1, iris: '1.0', xerr: 0, approved: true, owns: true, refreshOk: true, down: null }); });
+beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'mchdf-')); Object.assign(f.o, { revision: 1, iris: '1.0', xerr: 0, approved: true, owns: true, refreshOk: true, down: null, fabric264: true, bsl11: false, release: null, badRelease: false }); });
 const has = (p) => readFile(join(dir, p)).then(() => true, () => false);
 const kind = (k) => (e) => e.kind === k;
 
 test('서버에 물어보면 접속 인원을 알려 준다', async () => {
   const s = await fakeServer(7);
-  assert.deepEqual(await ping({ host: '127.0.0.1', port: s.port }), { players: 7 });
+  assert.deepEqual(await ping({ host: '127.0.0.1', port: s.port }), { players: 7, version: 'Paper 26.3' });
   await s.close();
   await assert.rejects(ping({ host: '127.0.0.1', port: s.port }, 500));
 });
@@ -41,6 +42,34 @@ test('업데이트하면 예전 모드만 지우고 직접 넣은 모드는 남�
   Object.assign(f.o, { revision: 2, iris: '2.0' }); let started;
   await install(f.pack(), dir, { onStart: (v) => { started = v; } });
   assert.deepEqual((await readdir(join(dir, 'mods'))).sort(), ['fabric-api-1.0.jar', 'iris-2.0.jar', 'mine.jar', 'sodium-0.8.jar']); assert.ok(started.update);
+});
+
+test('게임 버전이 바뀌면 그 버전용으로 다시 받고, 없는 모드는 빼고, 예전 파일은 지운다', async () => {
+  await install(f.pack(), dir); const plan = await install({ ...f.pack(), minecraft: '26.4' }, dir);
+  // Iris 26.4용은 나왔지만 필요한 다른 모드가 없어서 뺀다
+  assert.deepEqual((await readdir(join(dir, 'mods'))).sort(), ['fabric-api-2.0.jar', 'sodium-1.0.jar']); assert.deepEqual(plan.missingMods, ['iris']);
+  assert.ok(await has('versions/26.4/26.4.jar') && !(await has('versions/26.3/26.3.jar')));
+  f.o.fabric264 = false; await rm(join(dir, 'launcher/plan.json')); await assert.rejects(install({ ...f.pack(), minecraft: '26.4' }, dir), kind('notYet'));
+});
+
+test('켤 때 확인하면 새 모드를 받고, 확인하지 못하면 쓰던 것을 그대로 쓴다', async () => {
+  await install(f.pack(), dir); f.o.iris = '2.0'; let started = false;
+  await install(f.pack(), dir); assert.ok(await has('mods/iris-1.0.jar'), '확인하지 않으면 그대로');
+  for (const down of ['/modrinth/', 'iris-2.0']) { f.o.down = (p) => p.includes(down); await install(f.pack(), dir, { check: true }); assert.deepEqual((await readdir(join(dir, 'mods'))).sort(), ['fabric-api-1.0.jar', 'iris-1.0.jar', 'sodium-0.8.jar'], down); }
+  f.o.down = null; await install(f.pack(), dir, { check: true, onStart: (v) => { started = v.update; } }); assert.ok(started && await has('mods/iris-2.0.jar') && !(await has('mods/iris-1.0.jar')));
+  started = false; await install(f.pack(), dir, { check: true, onStart: () => { started = true; } }); assert.ok(!started, '새 것이 없으면 조용히');
+});
+
+test('셰이더 새 버전을 받으면 고친 설정을 옮긴다', async () => {
+  await getShader('bsl', f.pack(), dir); await writeFile(join(dir, 'shaderpacks/BSL-10.zip.txt'), 'SHADOW=1'); assert.deepEqual(await updateShaders(f.pack(), dir), []);
+  f.o.bsl11 = true; assert.deepEqual(await updateShaders(f.pack(), dir), [], '26.3용은 그대로'); assert.deepEqual(await updateShaders({ ...f.pack(), minecraft: '26.4' }, dir), ['bsl']);
+  assert.deepEqual((await readdir(join(dir, 'shaderpacks'))).sort(), ['BSL-11.zip', 'BSL-11.zip.txt']); assert.equal(await getShader('bsl', f.pack(), dir), 'BSL-11.zip');
+});
+
+test('서버 버전과 새 런처를 알아본다', async () => {
+  for (const [name, want] of [['Paper 26.3', '26.3'], ['26.4.1', '26.4.1'], ['Paper 1.21.11', '1.21.11'], ['Velocity 1.8.x-26.3', '26.3'], ['ViaVersion 1.21-26.3', null], ['26.4-rc-1', null], ['점검 중', null], [undefined, null]]) assert.equal(versionIn(name), want, name);
+  assert.ok(newer('1.10.0', '1.9.9') && !newer('1.0.0', '1.0.0') && !newer('1.0.0', '1.0.1'));
+  assert.equal(await findLauncher('1.0.0'), null); f.o.release = '1.0.0'; assert.equal(await findLauncher('1.0.0'), null); f.o.release = '1.1.0'; assert.equal((await findLauncher('1.0.0')).version, '1.1.0');
 });
 
 test('받다가 끊기면 받은 파일은 남기고 이어서 받는다', async () => {

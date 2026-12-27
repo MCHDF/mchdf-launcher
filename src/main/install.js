@@ -50,36 +50,45 @@ async function planFabric(game, loader, signal) {
   if (loader === 'latest') {
     const list = await getJson(`${endpoints.fabric}/versions/loader/${game}`, { signal });
     loader = (list.find((v) => v.loader.stable) ?? list[0])?.loader.version;
-    if (!loader) throw new Error(`Fabric does not support ${game} yet`);
+    if (!loader) throw new NotYet(`Fabric does not support ${game} yet`);
   }
   return getJson(`${endpoints.fabric}/versions/loader/${game}/${loader}/profile/json`, { signal });
 }
 
-// 정식 버전을 먼저, 없으면 베타라도 골라요. 필요한 다른 모드도 따라가서 함께 받아요.
+// 정식 버전을 먼저, 없으면 베타라도 골라요. 필요한 다른 모드도 함께 받고, 그중 하나라도 이 게임 버전용이 없으면 그 모드는 빼요.
+// 필요한 모드 없이 넣으면 게임이 켜지지 않거든요.
 async function planMods(slugs, game, signal) {
-  const files = [], seen = new Set(), missing = [], found = [], query = `loaders=${encodeURIComponent('["fabric"]')}&game_versions=${encodeURIComponent(JSON.stringify([game]))}`;
-  const add = async (project, top, exact) => {
+  const picked = new Map(), missing = [], query = `loaders=${encodeURIComponent('["fabric"]')}&game_versions=${encodeURIComponent(JSON.stringify([game]))}`;
+  const collect = async (project, exact, chain) => {
     // Iris처럼 특정 버전의 Sodium이 필요한 모드는 그 버전을 그대로 받아요. 그래서 pack.json에는 Iris를 Sodium보다 먼저 적어요.
     const ask = exact ? `version/${exact}` : `project/${project}/version?${query}`;
     const got = await getJson(`${endpoints.modrinth}/${ask}`, { signal }).catch((e) => { if (e instanceof HttpError && e.status === 404) return []; throw e; });
     const list = [got].flat(), v = list.find((x) => x.version_type === 'release') ?? list[0];
-    if (!v) { missing.push(project); return; }
-    if (top) found.push(project);
-    if (seen.has(v.project_id)) return;
-    seen.add(v.project_id);
-    const f = v.files.find((x) => x.primary) ?? v.files[0];
-    files.push({ path: `mods/${plain(f.filename)}`, url: f.url, sha1: f.hashes.sha1, size: f.size, group: '모드' });
-    for (const d of v.dependencies) if (d.dependency_type === 'required' && (d.project_id || d.version_id) && !seen.has(d.project_id)) await add(d.project_id, false, d.version_id);
+    if (!v) return false;
+    if (picked.has(v.project_id) || chain.has(v.project_id)) return true;
+    chain.set(v.project_id, v);
+    for (const d of v.dependencies) {
+      if (d.dependency_type !== 'required' || !(d.project_id || d.version_id) || picked.has(d.project_id) || chain.has(d.project_id)) continue;
+      if (!(await collect(d.project_id, d.version_id, chain))) return false;
+    }
+    return true;
   };
-  for (const s of slugs) await add(s, true);
-  return { files, missing, found };
+  for (const s of slugs) {
+    const chain = new Map();
+    if (await collect(s, null, chain)) for (const [id, v] of chain) picked.set(id, v); else missing.push(s);
+  }
+  const files = [...picked.values()].map((v) => { const f = v.files.find((x) => x.primary) ?? v.files[0]; return { path: `mods/${plain(f.filename)}`, url: f.url, sha1: f.hashes.sha1, size: f.size, group: '모드' }; });
+  return { files, missing };
 }
+
+// 서버의 게임 버전에 맞는 게임이나 Fabric이 아직 나오지 않았을 때
+export class NotYet extends Error { kind = 'notYet'; }
 
 export const packKey = (p) => JSON.stringify([p.revision, p.minecraft, p.fabricLoader, p.mods, process.platform, process.arch]);
 
 export async function makePlan(pack, root, signal) {
   const manifest = await getJson(endpoints.versions, { signal }), entry = manifest.versions.find((v) => v.id === pack.minecraft);
-  if (!entry) throw new Error(`unknown Minecraft version: ${pack.minecraft}`);
+  if (!entry) throw new NotYet(`unknown Minecraft version: ${pack.minecraft}`);
   const game = await getJson(entry.url, { signal }), index = await getJson(game.assetIndex.url, { signal });
   const [java, fabric, mods] = await Promise.all([planJava(game.javaVersion.component, signal), planFabric(pack.minecraft, pack.fabricLoader, signal), planMods(pack.mods, pack.minecraft, signal)]);
 
@@ -99,7 +108,7 @@ export async function makePlan(pack, root, signal) {
   for (const f of files) safe(f.path);
 
   return {
-    key: packKey(pack), files, java: java.java, mods: mods.files.map((f) => f.path), missingMods: mods.missing, foundMods: mods.found,
+    key: packKey(pack), files, java: java.java, mods: mods.files.map((f) => f.path), missingMods: mods.missing,
     launch: {
       version: fabric.id, mainClass: fabric.mainClass, assetIndex: game.assetIndex.id, type: game.type,
       jvm: [...game.arguments.jvm, ...(fabric.arguments?.jvm ?? [])], game: [...game.arguments.game, ...(fabric.arguments?.game ?? [])],
@@ -133,19 +142,32 @@ async function fetchAll(root, files, { signal, onProgress }) {
   }, signal);
 }
 
-// 예전에 런처가 넣은 모드만 지우고, 직접 넣은 모드는 건드리지 않아요.
-async function dropOldMods(root, before, plan) {
-  const keep = new Set(plan.mods);
-  for (const path of before?.mods ?? []) if (!keep.has(path)) await rm(join(root, safe(path)), { force: true });
+// 예전에 런처가 받았지만 이제 쓰지 않는 파일을 지워요. 직접 넣은 모드는 건드리지 않아요.
+async function dropOld(root, before, plan) {
+  const keep = new Set(plan.files.map((f) => f.path));
+  for (const { path } of before?.files ?? []) if (!keep.has(path)) await rm(join(root, safe(path)), { force: true }).catch((e) => { if (path.startsWith('mods/')) throw e; });
 }
 
-export async function install(pack, root, { signal, onStart, onProgress } = {}) {
-  const before = await readPlan(root); let plan = before;
-  if (before?.key !== packKey(pack)) { onStart?.({ update: !!before }); plan = await makePlan(pack, root, signal); }
-  const bad = await broken(root, plan, { signal });
-  if (bad.length) { onStart?.({ update: !!before }); await fetchAll(root, bad, { signal, onProgress }); }
-  if (plan !== before) { await dropOldMods(root, before, plan); await savePlan(root, plan); }
-  return plan;
+// check를 켜면 이미 설치했어도 모드와 Fabric의 새 버전을 찾아봐요. 그러다 문제가 생기면 지금 설치된 것을 그대로 써요.
+export async function install(pack, root, { signal, check = false, onStart, onProgress } = {}) {
+  const before = await readPlan(root), changed = before?.key !== packKey(pack), start = () => onStart?.({ update: !!before });
+  const fill = async (plan) => {
+    const bad = await broken(root, plan, { signal });
+    if (bad.length) { start(); await fetchAll(root, bad, { signal, onProgress }); }
+  };
+  if (changed) start();
+  else if (!check) { await fill(before); return before; }
+  let plan;
+  try {
+    plan = await makePlan(pack, root, changed ? signal : AbortSignal.any([AbortSignal.timeout(20_000), ...(signal ? [signal] : [])]));
+    await fill(plan); await dropOld(root, before, plan); await savePlan(root, plan);
+    return plan;
+  } catch (e) {
+    if (changed || signal?.aborted) throw e;
+    console.error('update:', e.message);
+    await fill(before); if (plan) await dropOld(root, plan, before);
+    return before;
+  }
 }
 
 export async function repair(root, { signal } = {}) {

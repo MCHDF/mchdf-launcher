@@ -57,6 +57,29 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      - name: 설치한 다음 런처 안에서 업데이트할 때처럼 다시 설치해 보기
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Get-Item dist/MCHDF-Launcher-Setup-*.exe).FullName
+          Start-Process $setup '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'MCHDF Launcher.exe' | Select-Object -First 1
+          if (!$exe) { throw '설치되지 않았어요' }
+          $mark = Join-Path $exe.DirectoryName 'old.txt'; Set-Content $mark 'old'
+          $old = Start-Process $exe.FullName -PassThru; Start-Sleep 8
+          if ($old.HasExited) { throw '설치한 런처가 바로 꺼졌어요' }
+          Start-Process $setup '--updated', '/S', '--force-run'
+          Start-Sleep 1; [void]$old.CloseMainWindow()
+          $new = $null
+          for ($n = 0; $n -lt 90 -and !$new; $n++) {
+            Start-Sleep 1
+            if (!(Test-Path $mark)) { $new = Get-Process 'MCHDF Launcher' -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -gt $old.StartTime.AddSeconds(8) } | Select-Object -First 1 }
+          }
+          if (!$new) { throw '업데이트한 뒤 런처가 다시 켜지지 않았어요' }
+          Start-Sleep 5; if (!(Get-Process 'MCHDF Launcher' -ErrorAction SilentlyContinue)) { throw '업데이트한 런처가 바로 꺼졌어요' }
+          "설치: $($exe.FullName), 업데이트하고 다시 켜짐"
+          Get-Process 'MCHDF Launcher' | Stop-Process -Force
       - uses: actions/upload-artifact@v4
         with: { name: MCHDF-Launcher-Setup, path: dist/*.exe, if-no-files-found: error }
 

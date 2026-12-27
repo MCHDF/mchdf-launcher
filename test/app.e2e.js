@@ -57,6 +57,22 @@ try {
     assert.match(await readFile(join(dir, 'options.txt'), 'utf8'), /fullscreen:true/); assert.match(await readFile(join(dir, 'config/iris.properties'), 'utf8'), /BSL-10\.zip\nenableShaders=true/); await see('게임 시작');
   });
   await step('다시 켜도 로그인과 설정이 남아 있다', async () => { await app.close(); server = await fakeServer(3, port); await open(); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await see('3명 접속 중'); await press('셰이더'); await page.locator('.pick[aria-pressed=true]', { hasText: 'BSL' }).waitFor(); await press('셰이더 닫기'); await page.waitForTimeout(400); });
+  await step('켤 때 새 모드를 찾아 받는다', async () => { await app.close(); f.o.iris = '2.0'; await open(); for (let n = 0; n < 100 && !(await readFile(join(dir, 'mods/iris-2.0.jar')).catch(() => null)); n++) await page.waitForTimeout(100); await see('게임 시작'); await readFile(join(dir, 'mods/iris-2.0.jar')); });
+  await step('서버 버전이 바뀌었는데 Fabric이 없으면 알리고, 혼자서는 할 수 있다', async () => {
+    await app.close(); await server.close(); server = await fakeServer(5, port, 'Paper 26.4'); await open(); await title('아직 접속할 수 없어요'); await see('서버가 26.4 버전으로'); await shot('10-not-yet');
+    await press('게임만 켜기'); await see('게임 실행 중'); assert.match(await readFile(join(dir, 'launched.txt'), 'utf8'), /26\.3\.jar/); await see('게임 시작');
+    await press('게임 시작'); await title('아직 접속할 수 없어요'); await press('확인'); await closed();
+  });
+  await step('Fabric이 나오면 새 버전으로 바꾸고 빠진 모드를 알린다', async () => {
+    f.o.fabric264 = true; f.o.bsl11 = true; f.o.slow = 4500; f.o.slowName = 'fabric-api-2.0'; await app.close(); await open(); await see('업데이트 중'); await shot('11-updating'); await title('아직 나오지 않은 모드가 있어요'); await see('26.4용이 없어서 빼고 설치했어요: Iris'); await shot('12-missing'); f.o.slow = 0; await press('확인'); await closed();
+    await press('게임 시작'); await see('게임 실행 중'); assert.match(await readFile(join(dir, 'launched.txt'), 'utf8'), /26\.4\.jar/); assert.match(await readFile(join(dir, 'config/iris.properties'), 'utf8'), /BSL-11\.zip/); await see('게임 시작');
+  });
+  await step('새 런처가 있으면 물어보고 설치한다', async () => {
+    f.o.release = '9.0.0'; f.o.badRelease = true; await app.close(); await open(); await title('새 런처가 나왔어요'); await see('9.0.0 버전으로'); await shot('13-launcher'); await press('나중에'); await closed();
+    await app.close(); await open(); await title('새 런처가 나왔어요'); await press('업데이트'); await title('런처를 업데이트하지 못했어요'); await shot('14-launcher-fail'); await press('닫기'); await closed();
+    f.o.badRelease = false; await app.close(); await open(); await title('새 런처가 나왔어요'); f.o.slow = 5000; f.o.slowName = 'setup.exe'; const gone = app.waitForEvent('close'); await press('업데이트'); await title('런처를 업데이트하고 있어요'); await shot('15-launcher-loading'); await gone; f.o.slow = 0;
+    let args = ''; for (let n = 0; n < 20 && !args; n++) { args = await readFile(join(userData, 'update/installed.txt'), 'utf8').catch(() => ''); await new Promise((r) => setTimeout(r, 100)); } assert.equal(args.trim(), '--updated /S --force-run'); f.o.release = null; await open(); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor();
+  });
   await step('로그아웃', async () => { await press('MCHDF'); await press('로그아웃'); await page.getByRole('button', { name: '로그인', exact: true }).waitFor(); });
   await step('로그아웃하면 저장된 로그인 정보가 지워진다', async () => { assert.equal(await readFile(join(userData, 'account.bin')).then(() => 1, () => 0), 0); });
   console.log('모두 통과');

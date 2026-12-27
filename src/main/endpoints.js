@@ -10,5 +10,6 @@ export const endpoints = {
   assets: 'https://resources.download.minecraft.net',
   fabric: 'https://meta.fabricmc.net/v2',
   modrinth: 'https://api.modrinth.com/v2',
+  release: 'https://api.github.com/repos/MCHDF/mchdf-launcher/releases/latest',
 };
 export const set = (other) => Object.assign(endpoints, other);

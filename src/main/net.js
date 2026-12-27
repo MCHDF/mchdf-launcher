@@ -52,10 +52,10 @@ async function fetchTo(file, path, { signal, onBytes }) {
     alive();
     const res = await fetcher(file.url, { headers: { 'User-Agent': AGENT }, signal: any });
     if (!res.ok) throw new HttpError(res.status, file.url);
-    const h = createHash('sha1');
+    const h = createHash(file.sha256 ? 'sha256' : 'sha1'), want = file.sha256 ?? file.sha1;
     const count = new Transform({ transform(chunk, _, next) { alive(); h.update(chunk); got += chunk.length; onBytes?.(chunk.length); next(null, chunk); } });
     await pipeline(Readable.fromWeb(res.body), count, createWriteStream(part), { signal: any });
-    if (file.sha1 && h.digest('hex') !== file.sha1) throw new Error(`checksum mismatch: ${file.path ?? path}`);
+    if (want && h.digest('hex') !== want) throw new Error(`checksum mismatch: ${file.path ?? path}`);
     if (file.size != null && got !== file.size) throw new Error(`size mismatch: ${file.path ?? path}`);
     await rename(part, path);
   } catch (e) {

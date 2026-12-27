@@ -5,11 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { errorLog, start } from '../src/main/game.js';
 import { broken, install } from '../src/main/install.js';
+import { ping } from '../src/main/ping.js';
 import { getShader, useShader } from '../src/main/shaders.js';
+import { versionIn } from '../src/main/updates.js';
 
 const pack = JSON.parse(await readFile(new URL('../pack.json', import.meta.url), 'utf8')), root = await mkdtemp(join(tmpdir(), 'mchdf-smoke-'));
 const say = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 let bad = false, child;
+await ping(pack.server).then((r) => say('서버', JSON.stringify(r.version), '→', versionIn(r.version)), (e) => say('서버가 답하지 않아요:', e.message));
 try {
   let last = 0; const plan = await install(pack, root, { onProgress: ({ group, got, total }) => { if (Date.now() - last > 5000) { last = Date.now(); say(group, Math.floor(100 * got / total) + '%'); } } });
   say(plan.launch.version, `파일 ${plan.files.length}개, ${Math.round(plan.files.reduce((n, f) => n + (f.size ?? 0), 0) / 1e6)}MB`, plan.mods.join(', '));
