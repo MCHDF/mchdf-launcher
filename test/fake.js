@@ -13,7 +13,7 @@ sleep \${FAKE_GAME_SECONDS:-2}
 `;
 const INSTALLER = '#!/bin/sh\necho "$@" > "$(dirname "$0")/installed.txt"\n';
 // 64x64 크기의 까만 스킨. FAKE_SKIN으로 다른 스킨 파일을 써 볼 수 있어요.
-const SKIN = process.env.FAKE_SKIN ? readFileSync(process.env.FAKE_SKIN) : Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAS0lEQVR42u3PMQ0AAAgDsIl/0WCBcJCkddBUe3YWEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD4DSwcRn/xLXG8bAAAAABJRU5ErkJggg==', 'base64');
+const SKIN = process.env.FAKE_SKIN ? readFileSync(process.env.FAKE_SKIN) : Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAYklEQVR42u3QMREAAAgAoe9fWnN4MlCAqnlOgAABAgQIECBAgAABAgQIECBAgAABAgQIECBAgAABAgQIECBAgAABAgQIECBAgAABAgQIECBAgAABAgQIECBAgAABAgQIuG4BWHzw4uJRQGoAAAAASUVORK5CYII=', 'base64');
 
 export async function fake(options = {}) {
   const o = { game: '26.3', revision: 1, clientId: 'client', xerr: 0, approved: true, owns: true, slow: 0, refreshOk: true, iris: '1.0', hits: [], ...options };
