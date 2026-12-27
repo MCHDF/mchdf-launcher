@@ -1,0 +1,128 @@
+import { bind } from './bind.js';
+import { EDGE, PANEL, SHADE, Slides, ramp } from './photos.js';
+
+const run = (name, ...args) => window.launcher.do(name, ...args).catch((e) => console.error(name, e));
+// 화면 위쪽 가운데의 서버 상태: [글자, 점 색]. 열려 있을 때는 글자 대신 접속 인원만 보여 줘요.
+const SERVER = { open: ['', '#6FCF5B'], wait: ['서버 확인 중', '#FFD24A'], closed: ['서버 닫힘', '#FF7A68'], offline: ['인터넷 끊김', '#FF7A68'] };
+const SHADERS = { off: '끔', sildurs: "Sildur's", bsl: 'BSL', complementary: 'Complementary', rethinking: 'Rethinking Voxels' };
+
+let s = await window.launcher.do('state'), view = {}, page;
+const ui = { page: 'home', open: false, leaving: false, noModel: false, pop: null, shown: null, want: null, asking: false, copied: false };
+const el = {}, timers = {};
+const later = (name, f, ms) => { clearTimeout(timers[name]); timers[name] = setTimeout(f, ms); };
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function change(next) { Object.assign(ui, next); draw(); }
+
+// ── 캐릭터: 로그인한 계정의 스킨과 망토 ──────────
+let viewer = null;
+async function model(canvas) {
+  viewer?.dispose(); viewer = null; el.model = canvas;
+  if (!canvas || !s.skin?.skin) return;
+  const { skin, cape, slim } = s.skin;
+  try {
+    const v = viewer = new window.skinview3d.SkinViewer({ canvas, width: 361, height: 440, fov: 18, zoom: .86 });
+    v.globalLight.intensity = 3; v.cameraLight.intensity = .9; v.playerWrapper.rotation.y = -.42;
+    v.controls.enableZoom = v.controls.enablePan = false; v.controls.minPolarAngle = v.controls.maxPolarAngle = Math.PI / 2;
+    await v.loadSkin(skin, { model: slim ? 'slim' : 'default' });
+    if (cape) await v.loadCape(cape);
+    if (el.model !== canvas) return;
+    if (!still()) v.animation = new window.skinview3d.IdleAnimation();
+    canvas.dataset.ready = 'true';
+  } catch (e) { console.error('model', e); if (el.model === canvas) change({ noModel: true }); }
+}
+
+// ── 팝업 ─────────────────────────────────
+function openPop(id) {
+  if (!ui.pop) el.from = document.activeElement;
+  change({ pop: id, shown: id, open: false, asking: false, copied: false });
+  setTimeout(() => el.pop.querySelector('.box').focus({ preventScroll: true }), 60);
+}
+function closePop() {
+  if (!ui.pop) return;
+  change({ pop: null, asking: false });
+  const back = el.from; el.from = null;
+  setTimeout(() => { if (back?.isConnected) back.focus({ preventScroll: true, focusVisible: false }); }, 60);
+}
+// 팝업이 떠 있는 동안 뒤쪽 버튼은 눌리지도, Tab으로 옮겨 가지도 않게 해요. 창 버튼은 그대로 쓸 수 있어요.
+function lock() { for (const x of el.pop.parentElement.children) if (x !== el.pop && x.getAttribute('aria-label') !== '창 버튼') x.inert = !!ui.pop; }
+
+// ── 화면 이동과 계정 메뉴 ────────────────────
+function go(to) {
+  const from = ui.page, section = { settings: el.settings, shader: el.shaders }[to];
+  change({ page: to, open: false });
+  if (section) setTimeout(() => section.querySelector('button').focus({ preventScroll: true, focusVisible: false }), 60);
+  else (from === 'shader' ? el.photo : el.gear).focus({ preventScroll: true, focusVisible: false });
+}
+// 캐릭터는 나타날 때와 반대로, 살짝 튄 다음 위로 뛰어오르며 사라져요. 메뉴가 접히는 모습이 보인 다음에 계정을 바꿔요.
+function leaveThen(name) {
+  change({ open: false, leaving: !still() && !!view.modelLive });
+  later('leave', () => change({ leaving: false }), 560); later('account', () => run(name), 230);
+}
+
+// ── 셰이더: 금방 받으면 팝업을 띄우지 않아서 깜빡이지 않아요 ──
+function pick(key) { if (key === s.settings.shader) return; ui.want = key; run('shader', key); }
+function watchShader(before) {
+  if (s.shader && !before) later('shader', () => { if (s.shader) openPop('loading'); }, 1000);
+  if (!s.shader && before) { clearTimeout(timers.shader); if (ui.pop === 'loading') closePop(); }
+}
+
+const actions = {
+  stageRef: (x) => { el.stage = x; }, blurRef: (x) => { el.blur = x; }, popRef: (x) => { el.pop = x; }, settingsRef: (x) => { el.settings = x; }, shaderRef: (x) => { el.shaders = x; }, gearRef: (x) => { el.gear = x; }, photoRef: (x) => { el.photo = x; }, modelRef: model,
+  play: () => { if (view.busy !== 'true') run(s.account ? 'play' : 'signIn'); }, signIn: () => run('signIn'),
+  toggle: () => change({ open: !ui.open }), close: () => change({ open: false }), change: () => leaveThen('signIn'), signOut: () => leaveThen('signOut'),
+  onKey: (e) => { if (e.key === 'Escape') { const box = e.currentTarget; change({ open: false }); box.querySelector('button').focus(); } },
+  closePage: () => go('home'), toggleSettings: () => go(ui.page === 'settings' ? 'home' : 'settings'), toggleShader: () => go(ui.page === 'shader' ? 'home' : 'shader'), pageKey: (e) => { if (e.key === 'Escape') go('home'); },
+  setMem: (e) => { s.settings.memory = Number(e.target.value); draw(); run('setting', 'memory', s.settings.memory); },
+  openFolder: () => run('openFolder'), moveFolder: () => { if (view.working !== 'true') run('moveFolder'); }, check: () => { if (view.checkOff !== 'true') run('check'); },
+  minimize: () => run('minimize'), quit: () => run('close'), buy: () => run('buy'),
+  popClose: () => { if (ui.pop === 'loading') run('stopShader'); closePop(); }, popKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); actions.popClose(); } },
+  popLogin: () => { closePop(); run('signIn'); }, popRestart: () => { closePop(); run('play'); }, popPlay: () => { closePop(); run('play', { alone: true }); }, popReget: () => { closePop(); run('shader', ui.want); },
+  popCheck: () => { el.from = null; closePop(); go('settings'); run('check'); },
+  popCopy: async () => { await run('copyLog'); change({ copied: true }); later('copy', () => change({ copied: false }), 2000); },
+  popAsk: async () => { if (ui.asking) return; change({ asking: true }); const [status] = await Promise.all([run('look'), new Promise((r) => setTimeout(r, 700))]); if (ui.pop !== 'server') return; if (status === 'open') { closePop(); run('play'); } else change({ asking: false }); },
+};
+for (const k of Object.keys(SHADERS)) actions[k + 'Use'] = () => pick(k);
+const CHOICES = [['windowed', 'full', false], ['full', 'full', true], ['joinYes', 'join', true], ['joinNo', 'join', false], ['hide', 'hide', true], ['keep', 'hide', false]];
+for (const [name, key, value] of CHOICES) actions[name] = () => run('setting', key, value);
+
+// ── 화면에 넣을 값 ───────────────────────────
+const fixed = { panel: PANEL + 'px', playColor: '#FFFFFF', playEdge: 'rgb(173,168,189)', playText: '#1A1420' }, left = 1280 - PANEL - EDGE;
+for (let i = 1; i <= 5; i++) fixed['m' + i] = ramp(left + EDGE * (i - 1) / 6, left + EDGE * (i + 1) / 6, '0,0,0', 1);
+fixed.tint = ramp(left, left + EDGE + PANEL * .35, '16,12,22', SHADE);
+const mb = (n) => Math.round(n / 1e6).toLocaleString('ko-KR');
+
+function values() {
+  const { settings: set, limits, job, account, signing, check } = s, home = ui.page === 'home', stage = job?.stage ?? 'none', at = Math.min(100, job?.p ?? 0), into = account && !signing;
+  const v = { ...actions, ...fixed, version: s.version, dir: set.dir, nickname: account?.name ?? '' };
+  const net = ui.asking ? 'wait' : s.server.status;
+  Object.assign(v, { serverText: SERVER[net][0], serverColor: SERVER[net][1], serverWait: net === 'wait', serverOpen: String(net === 'open'), serverIsOpen: net === 'open', serverPlayers: s.server.players.toLocaleString('ko-KR') + '명 접속 중' });
+
+  Object.assign(v, { jobStage: stage, loading: stage === 'run' || stage === 'fail', opening: !signing && (stage === 'open' || stage === 'play'), openLabel: stage === 'play' ? '게임 실행 중' : '게임 여는 중', jobValue: Math.floor(at), jobPercent: Math.floor(at) + '%', jobClip: `inset(0 ${(100 - at).toFixed(2)}% 0 0)`,
+    jobTitle: stage === 'fail' ? (at > 0 ? '이어서 받기' : '다시 시도') : job?.update ? '업데이트 중' : '설치 중',
+    jobDetail: stage === 'fail' ? (job.reason === 'offline' ? '인터넷 연결이 끊겼어요' : '문제가 생겨서 멈췄어요') : !job?.total ? '받을 파일 확인하는 중' : job.got >= job.total ? '마무리하는 중' : `${job.group} 받는 중 ${mb(job.got)} / ${mb(job.total)}MB` });
+  Object.assign(v, { signingIn: signing, idle: !signing && stage === 'none', busy: String(signing || ['run', 'open', 'play'].includes(stage)), playLabel: signing ? '로그인 중' : { run: v.jobTitle, fail: v.jobTitle, open: v.openLabel, play: v.openLabel }[stage] ?? '게임 시작' });
+  // 진행 중에는 밑에 깔린 버튼도 어둡게 해서 가장자리로 흰색이 비치지 않게 해요.
+  [v.underColor, v.underEdge] = { run: ['#352D40', '#1F1927'], fail: ['#8E2A1E', '#5E1A12'] }[stage] ?? [v.playColor, v.playEdge];
+
+  Object.assign(v, { modelLive: !ui.noModel && (ui.leaving || !!(into && s.skin?.skin && s.skin.id === account.id)), leaving: String(ui.leaving), open: ui.open && into, expanded: String(!!(ui.open && into)) });
+  Object.assign(v, { onPage: String(!home), inSettings: String(ui.page === 'settings'), inShader: String(ui.page === 'shader'), showLogin: !account && !signing && home, showWait: signing && home, showName: into && home });
+
+  const mem = set.memory, { best, max } = limits, working = ['run', 'open', 'play'].includes(stage) || check.stage === 'move', checking = check.stage === 'run';
+  Object.assign(v, { mem, memMax: max, memText: mem + 'GB', memAt: String((mem - 2) / (max - 2)), memTip: mem < best - 2 ? `너무 적으면 게임이 자주 끊겨요. ${best}GB를 추천해요` : mem > best + 4 ? '너무 많이 할당하면 컴퓨터가 느려질 수 있어요' : `이 컴퓨터에는 ${best}GB를 추천해요`,
+    working: String(working || checking), checkOff: String(working || checking), checkLabel: checking ? '검사하는 중' : ['ok', 'fail'].includes(check.stage) ? '다시 검사' : '검사하기',
+    checkTip: check.stage === 'move' ? '게임 폴더를 옮기고 있어요' : working ? '게임을 받거나 실행하는 동안에는 검사할 수 없어요' : checking ? '파일을 하나씩 확인하고 있어요' : check.stage === 'ok' ? (check.fixed ? `망가진 파일 ${check.fixed}개를 다시 받았어요` : '모두 정상이에요') : check.stage === 'none' ? '아직 받은 게임이 없어요. 게임 시작을 누르면 받아요' : check.stage === 'fail' ? '파일을 다시 받지 못했어요. 인터넷 연결을 확인해 주세요' : '게임이 켜지지 않을 때, 망가진 파일을 찾아 다시 받아요' });
+  for (const [name, key, value] of CHOICES) v[name + 'On'] = String(set[key] === value);
+  for (const k of Object.keys(SHADERS)) { const on = set.shader === k; v[k + 'Pick'] = String(on); v[k + 'Mark'] = on ? '사용 중' : '선택'; }
+
+  // 팝업이 사라지는 동안에는 마지막 내용을 그대로 둬요.
+  const p = s.shader?.p ?? (ui.pop ? 0 : 100);
+  return Object.assign(v, { popOn: String(!!ui.pop), popIs: { [ui.shown ?? 'none']: true }, popX: ui.shown !== 'loading', copyLabel: ui.copied ? '복사했어요' : '오류 기록 복사', asking: String(ui.asking), askLabel: ui.asking ? '확인하는 중' : '다시 확인', wantName: SHADERS[s.shader?.key ?? ui.want ?? 'off'], loadValue: p, loadText: p + '%' });
+}
+function draw() { view = values(); page.update(view); lock(); }
+
+view = values(); page = bind(document.body, () => view); page.update(view); page.on(); lock();
+document.documentElement.hidden = false;
+new Slides(el.stage, el.blur);
+window.launcher.on('state', (next) => { const before = s.shader; if (next.skin !== s.skin) ui.noModel = false; s = next; watchShader(before); draw(); });
+window.launcher.on('popup', openPop);
+s = await window.launcher.do('state'); draw();

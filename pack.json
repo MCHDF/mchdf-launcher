@@ -1,0 +1,14 @@
+{
+  "revision": 1,
+  "microsoftClientId": "",
+  "server": { "name": "MCHDF", "host": "play.mchdf.moe", "port": 25565 },
+  "minecraft": "26.3",
+  "fabricLoader": "latest",
+  "mods": ["fabric-api", "iris", "sodium"],
+  "shaders": {
+    "sildurs": { "project": "sildurs-vibrant-shaders", "file": "medium" },
+    "bsl": { "project": "bsl-shaders" },
+    "complementary": { "project": "complementary-reimagined" },
+    "rethinking": { "project": "rethinking-voxels" }
+  }
+}

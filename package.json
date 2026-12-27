@@ -1,0 +1,75 @@
+{
+  "name": "mchdf-launcher",
+  "productName": "MCHDF 런처",
+  "version": "1.0.0",
+  "description": "MCHDF 마인크래프트 서버 런처",
+  "author": "MCHDF",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "src/main/main.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "test:app": "node test/app.e2e.js",
+    "smoke": "node scripts/smoke.js"
+  },
+  "devDependencies": {
+    "@fontsource/gothic-a1": "6.0.0",
+    "skinview3d": "3.4.2",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "moe.mchdf.launcher",
+    "copyright": "MCHDF",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "pack.json",
+      "build/icon.png",
+      "package.json",
+      {
+        "from": "node_modules/skinview3d",
+        "to": "node_modules/skinview3d",
+        "filter": [
+          "bundles/skinview3d.bundle.js",
+          "LICENSE"
+        ]
+      },
+      {
+        "from": "node_modules/@fontsource/gothic-a1",
+        "to": "node_modules/@fontsource/gothic-a1",
+        "filter": [
+          "500.css",
+          "700.css",
+          "files/*-500-normal*.woff2",
+          "files/*-700-normal*.woff2",
+          "LICENSE"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "executableName": "MCHDF Launcher"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "installerLanguages": [
+        "ko_KR"
+      ],
+      "language": "1042",
+      "artifactName": "MCHDF-Launcher-Setup-${version}.${ext}",
+      "shortcutName": "MCHDF 런처"
+    }
+  }
+}

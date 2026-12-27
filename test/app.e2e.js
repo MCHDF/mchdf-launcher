@@ -1,0 +1,63 @@
+// 실제 앱 창을 띄워 로그인부터 게임이 꺼질 때까지 확인해요. 리눅스에서 xvfb-run node test/app.e2e.js [화면을 저장할 폴더]
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fake, fakeServer } from './fake.js';
+
+const require = createRequire(import.meta.url), { _electron } = require('playwright');
+const shots = process.argv[2]; if (shots) await mkdir(shots, { recursive: true });
+const root = await mkdtemp(join(tmpdir(), 'mchdf-e2e-')), dir = join(root, 'game'), userData = join(root, 'user');
+let server = await fakeServer(12); const port = server.port, f = await fake({ port, clientId: '' });
+const env = { ...process.env, FAKE_GAME_SECONDS: '2', MCHDF_TEST: JSON.stringify({ endpoints: f.endpoints, userData, dir }) };
+let app, page, logs = [];
+const open = async () => {
+  app = await _electron.launch({ executablePath: require('electron'), args: ['.', '--no-sandbox', '--password-store=basic', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], env });
+  app.process().stderr.on('data', (d) => logs.push(String(d))); page = await app.firstWindow(); page.setDefaultTimeout(10_000);
+  page.on('pageerror', (e) => { throw e; }); page.on('console', (m) => { if (m.type() === 'error') logs.push('page: ' + m.text()); });
+  await page.waitForSelector('html:not([hidden])', { state: 'attached' });
+};
+const shot = async (n) => { if (shots) { await page.waitForTimeout(700); await page.screenshot({ path: join(shots, n + '.png') }); } };
+const see = (text) => page.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor();
+const press = (name) => page.getByRole('button', { name, exact: true }).filter({ visible: true }).first().click();
+const title = (text) => page.locator('.pop[data-on=true] h2', { hasText: text }).waitFor();
+const closed = () => page.locator('.pop[data-on=false]').waitFor({ state: 'attached' });
+const loginWindow = async (act) => { const w = app.windows().find((x) => x !== page) ?? await app.waitForEvent('window'); await w.waitForSelector('#ok'); await act(w); };
+const step = async (name, run) => { const t = Date.now(); await run(); console.log(`ok  ${name} (${Date.now() - t}ms)`); };
+
+try {
+  await open();
+  await step('서버 상태와 첫 화면', async () => { await see('12명 접속 중'); await shot('1-home'); });
+  await step('앱 등록 전에는 로그인할 수 없다고 알린다', async () => { await press('로그인'); await title('아직 로그인할 수 없어요'); await shot('2-not-ready'); await press('확인'); await closed(); });
+  await app.close(); f.o.clientId = 'client'; f.o.revision = 2; await open();
+  await step('로그인 창을 닫으면 팝업', async () => { await press('로그인'); await loginWindow((w) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.isModal()).close())); await title('로그인을 마치지 못했어요'); });
+  await step('다시 로그인', async () => { await press('다시 로그인'); await loginWindow((w) => w.click('#ok')); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await page.locator('canvas.model[data-ready=true]').waitFor(); await shot('3-signed-in'); });
+  await step('설치하고 게임 실행, 서버로 바로 접속', async () => {
+    f.o.slow = 1500; f.o.slowName = 'client.jar'; await press('게임 시작'); await see('설치 중'); await see('받는 중'); await shot('4-installing'); await see('게임 실행 중'); f.o.slow = 0;
+    const args = await readFile(join(dir, 'launched.txt'), 'utf8'); assert.match(args, new RegExp(`--quickPlayMultiplayer 127.0.0.1:${port}`)); assert.match(args, /--accessToken token-mc/);
+    await see('게임 시작'); assert.match(await readFile(join(dir, 'config/iris.properties'), 'utf8'), /enableShaders=false/);
+  });
+  await step('게임이 갑자기 꺼지면 오류 기록 복사', async () => {
+    await writeFile(join(dir, 'crash-now'), ''); await press('게임 시작'); await title('게임이 갑자기 꺼졌어요'); await shot('5-crash'); await press('오류 기록 복사'); await see('복사했어요');
+    const text = await app.evaluate(({ clipboard }) => clipboard.readText()); assert.ok(text.includes('boom') && !text.includes('token-mc')); await rm(join(dir, 'crash-now')); await press('닫기'); await closed();
+  });
+  await step('셰이더 받기와 실패', async () => {
+    await press('셰이더'); await page.waitForTimeout(500); f.o.slow = 1800; f.o.slowName = 'BSL'; await page.locator('.pick', { hasText: 'BSL' }).click(); await title('셰이더를 받고 있어요'); await shot('6-shader-loading'); await page.locator('.pick[aria-pressed=true]', { hasText: 'BSL' }).waitFor(); await closed(); f.o.slow = 0; await shot('7-shader');
+    await page.locator('.pick', { hasText: 'Rethinking' }).click(); await title('셰이더를 받지 못했어요'); await press('닫기'); await closed(); await page.locator('.pick[aria-pressed=true]', { hasText: 'BSL' }).waitFor(); await press('셰이더 닫기');
+  });
+  await step('설정과 파일 검사', async () => {
+    await press('설정'); await page.waitForTimeout(500); await writeFile(join(dir, 'versions/26.3/26.3.jar'), 'broken'); await press('검사하기'); await see('망가진 파일 1개를 다시 받았어요');
+    await page.getByRole('group', { name: '게임 화면' }).getByRole('button', { name: '전체 화면' }).click(); await shot('8-settings'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+  });
+  await step('서버가 닫히면 팝업, 게임만 켜기', async () => {
+    await server.close(); await press('게임 시작'); await title('서버가 닫혀 있어요'); await see('서버 닫힘'); await shot('9-server-closed'); await press('다시 확인'); await see('확인하는 중'); await see('다시 확인');
+    await press('게임만 켜기'); await see('게임 실행 중'); assert.doesNotMatch(await readFile(join(dir, 'launched.txt'), 'utf8'), /quickPlay/);
+    assert.match(await readFile(join(dir, 'options.txt'), 'utf8'), /fullscreen:true/); assert.match(await readFile(join(dir, 'config/iris.properties'), 'utf8'), /BSL-10\.zip\nenableShaders=true/); await see('게임 시작');
+  });
+  await step('다시 켜도 로그인과 설정이 남아 있다', async () => { await app.close(); server = await fakeServer(3, port); await open(); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await see('3명 접속 중'); await press('셰이더'); await page.locator('.pick[aria-pressed=true]', { hasText: 'BSL' }).waitFor(); await press('셰이더 닫기'); await page.waitForTimeout(400); });
+  await step('로그아웃', async () => { await press('MCHDF'); await press('로그아웃'); await page.getByRole('button', { name: '로그인', exact: true }).waitFor(); });
+  await step('로그아웃하면 저장된 로그인 정보가 지워진다', async () => { assert.equal(await readFile(join(userData, 'account.bin')).then(() => 1, () => 0), 0); });
+  console.log('모두 통과');
+} catch (e) { await page?.screenshot({ path: join(shots ?? root, 'failed.png') }).catch(() => {}); console.error(e, '\n', logs.filter((l) => !/dbus|gpu|vaapi|gl_|GL Driver/i.test(l)).slice(-15).join('')); process.exitCode = 1; }
+finally { await app?.close().catch(() => {}); f.close(); server.close(); await rm(root, { recursive: true, force: true }); }
