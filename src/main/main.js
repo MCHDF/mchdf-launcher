@@ -102,7 +102,8 @@ async function play({ alone = false } = {}) {
   const show = (v) => { if (mine()) push({ job: { update, ...v } }); };
   try {
     if (!(await readPlan(settings.dir))) show({ stage: 'run', p: 0 }); else show({ stage: 'open' });
-    session = await auth.refresh(pack.microsoftClientId, session); signal.throwIfAborted(); await store.save(session);
+    const fresh = await auth.refresh(pack.microsoftClientId, session); signal.throwIfAborted();
+    if (fresh !== session) await remember(fresh);
     const plan = await install(pack, settings.dir, {
       signal,
       onStart: (v) => { update = v.update; show({ stage: 'run', p: 0 }); },

@@ -39,7 +39,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libopenal1
+      - name: 화면 없는 리눅스에서 게임을 켤 준비
+        timeout-minutes: 6
+        run: |
+          get() { sudo timeout -k 5 100 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o DPkg::Lock::Timeout=60 "$@"; }
+          for n in 1 2 3; do get update -q && get install -yq --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libopenal1 && exit 0; sleep 5; done; exit 1
       - run: xvfb-run -a -s '-screen 0 1280x720x24' npm run smoke
 
   build:
