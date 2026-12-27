@@ -19,10 +19,10 @@ try {
   await useShader(root, null);
 
   const g = await start(plan, root, { session: { access: 'none', profile: { id: '0'.repeat(32), name: 'Smoke' } }, memory: 2, full: false, server: null, list: pack.server });
-  child = g.child; const until = Date.now() + 180_000, read = () => readFile(g.log, 'utf8').catch(() => ''); let up = false;
+  child = g.child; child.ref(); const until = Date.now() + 180_000, read = () => readFile(g.log, 'utf8').catch(() => ''); let up = false;
   while (Date.now() < until && child.exitCode === null && !up) { await new Promise((r) => setTimeout(r, 1000)); up = /Created: .*textures\/atlas|Sound engine started/i.test(await read()); }
   if (up) { await new Promise((r) => setTimeout(r, 5000)); up = child.exitCode === null; }
-  const log = await read(); say(log.split('\n').filter((l) => /Loading Minecraft|Backend|OpenGL|Iris|Sodium|Sound engine/i.test(l)).slice(0, 15).join('\n'));
+  const log = await read(); say('\n' + log.split('\n').filter((l) => /Loading Minecraft|Render thread/i.test(l) && !/refmap/.test(l)).slice(0, 60).map((l) => l.slice(0, 220)).join('\n'));
   if (!up) { say((await errorLog(root, g.at)).slice(-8000)); throw new Error('게임이 첫 화면까지 뜨지 않았어요'); }
   say('게임이 첫 화면까지 떴어요');
 } catch (e) { bad = true; console.error(e); }
