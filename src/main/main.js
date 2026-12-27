@@ -1,13 +1,14 @@
-import { BrowserWindow, app, clipboard, dialog, ipcMain, net, safeStorage, session as sessions, shell } from 'electron';
+import { BrowserWindow, app, clipboard, dialog, ipcMain, nativeImage, net, safeStorage, session as sessions, shell } from 'electron';
 import { spawn } from 'node:child_process';
 import { chmod, cp, mkdir, rename, rm, rmdir } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as auth from './auth.js';
 import { endpoints, set } from './endpoints.js';
+import { BadSkin, cutFace, faces } from './faces.js';
 import * as game from './game.js';
 import { install, isEmpty, readPlan, repair } from './install.js';
-import { download, useFetch } from './net.js';
+import { HttpError, download, useFetch } from './net.js';
 import { loadPack } from './pack.js';
 import { ping } from './ping.js';
 import { getShader, updateShaders, useShader } from './shaders.js';
@@ -22,11 +23,11 @@ if (test) set(test.endpoints);
 const file = (p) => fileURLToPath(new URL(p, import.meta.url));
 const data = (name) => join(app.getPath('userData'), name);
 const limits = memoryLimits();
-let win, pack, session, settings, store, job = null, running = null, crashed = null, shaderJob = null, login = null, pinging = null, moving = false, saving = Promise.resolve();
+let win, pack, session, settings, store, heads, job = null, running = null, crashed = null, shaderJob = null, login = null, pinging = null, moving = false, saving = Promise.resolve();
 // seen: 마지막으로 확인한 서버의 게임 버전, checkedAt: 모드와 셰이더의 새 버전을 마지막으로 찾아본 때
 let seen, serverSays = '', lookedAt = 0, checkedAt = 0, release = null, replacing = false, begun = false;
 
-const state = { version: app.getVersion(), account: null, skin: null, signing: false, server: { status: 'wait', players: 0 }, job: null, check: { stage: '' }, shader: null, limits, settings: null, game: '', missing: [], release: null };
+const state = { version: app.getVersion(), account: null, skin: null, signing: false, server: { status: 'wait', players: 0, list: [] }, job: null, check: { stage: '' }, shader: null, limits, settings: null, game: '', missing: [], release: null };
 const send = (channel, value) => { if (win && !win.isDestroyed()) win.webContents.send(channel, value); };
 let queued = false;
 function push(change) {
@@ -38,11 +39,17 @@ const save = () => { push({ settings }); return saving = saving.catch(() => {}).
 const online = () => !!test || net.isOnline();
 
 // ── 로그인 ────────────────────────────────
-async function picture(url) {
-  if (!url) return null;
+async function bytes(url) {
   const res = await net.fetch(url.replace(/^http:/, test ? 'http:' : 'https:'), { signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error(`skin ${res.status}`);
-  return `data:image/png;base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+  if (!res.ok) throw new HttpError(res.status, url);
+  return Buffer.from(await res.arrayBuffer());
+}
+const picture = async (url) => (url ? `data:image/png;base64,${(await bytes(url)).toString('base64')}` : null);
+// 접속자 목록에 넣을 8×8칸짜리 얼굴 그림
+async function drawFace(url) {
+  const image = nativeImage.createFromBuffer(await bytes(url)), { width, height } = image.getSize();
+  if (image.isEmpty()) throw new BadSkin('unreadable skin');
+  return nativeImage.createFromBitmap(cutFace(image.toBitmap(), width, height), { width: 8, height: 8 }).toDataURL();
 }
 async function showAccount() {
   const p = session?.profile, id = p?.id;
@@ -87,12 +94,14 @@ async function signIn() {
 async function signOut() { halt(); await remember(null); showAccount(); }
 
 // ── 서버 상태 ──────────────────────────────
+const withFaces = (server) => ({ ...server, list: server.list.map((p) => ({ ...p, face: heads.get(p.id) })) });
 function look() {
   return pinging ??= (async () => {
     let next;
-    for (let n = 0; n < 2 && !next; n++) next = await ping(pack.server).then((r) => { serverSays = r.version; return { status: 'open', players: r.players }; }, () => null);
+    for (let n = 0; n < 2 && !next; n++) next = await ping(pack.server).then((r) => { serverSays = r.version; return { status: 'open', players: r.players, list: r.list }; }, () => null);
     lookedAt = Date.now();
-    push({ server: next ?? { status: online() ? 'closed' : 'offline', players: 0 } });
+    push({ server: withFaces(next ?? { status: online() ? 'closed' : 'offline', players: 0, list: [] }) });
+    heads.load(state.server.list.map((p) => p.id), () => push({ server: withFaces(state.server) }));
     return state.server.status;
   })().finally(() => { pinging = null; });
 }
@@ -274,6 +283,7 @@ async function ready() {
   useFetch((url, options) => net.fetch(url, options));
   if (test) safeStorage.setUsePlainTextEncryption(true);
   store = accounts(data('account.bin'), safeStorage);
+  heads = await faces(data('faces.json'), { draw: drawFace });
   settings = clean(await readJson(data('settings.json')), limits, test?.dir ?? join(app.getPath('appData'), '.mchdf'));
   [pack, session] = await Promise.all([loadPack(data('pack.json')), store.load()]);
   const last = await readJson(data('server-version.json'));

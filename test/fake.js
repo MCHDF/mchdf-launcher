@@ -37,6 +37,8 @@ export async function fake(options = {}) {
     const url = new URL(req.url, base); o.hits.push(url.pathname);
     if (o.down?.(url.pathname)) return res.destroy();
     if (url.pathname === '/ms/authorize') { res.setHeader('Content-Type', 'text/html'); return res.end(`<title>login</title><a id="ok" href="${url.searchParams.get('redirect_uri')}/?code=good&state=${url.searchParams.get('state')}">sign in</a>`); }
+    // 접속자의 스킨 주소. o.busy를 켜면 너무 많이 물었다고 답해요.
+    if (url.pathname.startsWith('/sessions/')) { if (o.busy) { res.statusCode = 429; return res.end('{}'); } const id = url.pathname.split('/').pop(); if (o.noProfile?.includes(id)) { res.statusCode = 204; return res.end(); } return res.end(JSON.stringify({ id, properties: [{ name: 'textures', value: Buffer.from(JSON.stringify({ textures: { SKIN: { url: `${base}/blob/skin.png` } } })).toString('base64') }] })); }
     const hit = routes[`${req.method} ${url.pathname}`]?.(body, url);
     if (hit) { const [status, v] = Array.isArray(hit) && typeof hit[0] === 'number' ? hit : [200, hit]; res.statusCode = status; return res.end(JSON.stringify(v)); }
     const b = blobs.get(decodeURIComponent(url.pathname)); if (!b) { res.statusCode = 404; return res.end('{}'); }
@@ -74,16 +76,22 @@ export async function fake(options = {}) {
   routes['GET /modrinth/project/complementary-reimagined/version'] = () => [mod('Complementary', '5', [], 'zip')];
   routes['GET /modrinth/project/sildurs-vibrant-shaders/version'] = () => [mod("Sildur's Extreme", '1', [], 'zip'), mod("Sildur's Medium", '1', [], 'zip')];
 
-  const endpoints = { pack: `${base}/pack.json`, msAuth: `${base}/ms`, xbl: `${base}/xbl`, xsts: `${base}/xsts`, minecraft: `${base}/mc`, versions: `${base}/versions`, java: `${base}/java`, assets: `${base}/assets`, fabric: `${base}/fabric`, modrinth: `${base}/modrinth`, release: `${base}/release` };
+  const endpoints = { sessions: `${base}/sessions`, pack: `${base}/pack.json`, msAuth: `${base}/ms`, xbl: `${base}/xbl`, xsts: `${base}/xsts`, minecraft: `${base}/mc`, versions: `${base}/versions`, java: `${base}/java`, assets: `${base}/assets`, fabric: `${base}/fabric`, modrinth: `${base}/modrinth`, release: `${base}/release` };
   return { o, base, blobs, endpoints, pack: () => routes['GET /pack.json'](), close: () => { web.closeAllConnections(); web.close(); } };
 }
 
-export async function fakeServer(players = 12, port = 0, version = 'Paper 26.3') {
+// 접속자 n명. 앞의 이름은 순서를 섞어 두고, 이름을 숨긴 사람과 안내 문구도 하나씩 섞어요.
+export const crowd = (n) => [
+  { name: 'Anonymous Player', id: '00000000-0000-0000-0000-000000000000' }, { name: '§a어서 오세요!', id: '11111111-1111-4111-8111-111111111111' },
+  ...Array.from({ length: n }, (_, i) => ({ name: `Player_${String(n - i).padStart(2, '0')}`, id: `${String(n - i).padStart(8, '0')}-0000-4000-8000-000000000000` })),
+];
+
+export async function fakeServer(players = 12, port = 0, version = 'Paper 26.3', sample) {
   const seen = [];
   const s = createTcp((c) => {
     c.on('error', () => {}); c.once('data', (d) => {
       seen.push(d);
-      const text = Buffer.from(JSON.stringify({ version: { name: version, protocol: 1 }, players: { online: players, max: 20 }, description: '한글'.repeat(200) }));
+      const text = Buffer.from(JSON.stringify({ version: { name: version, protocol: 1 }, players: { online: players, max: 20, sample }, description: '한글'.repeat(200) }));
       const vi = (n) => { const out = []; do { let b = n & 127; n >>>= 7; if (n) b |= 128; out.push(b); } while (n); return Buffer.from(out); };
       const inner = Buffer.concat([vi(0), vi(text.length), text]), all = Buffer.concat([vi(inner.length), inner]);
       c.write(all.subarray(0, 100)); setTimeout(() => c.write(all.subarray(100)), 20);

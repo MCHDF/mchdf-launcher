@@ -11,7 +11,7 @@ const WAITS = ['launcher', 'missing', 'notYet'], waiting = [];
 const MODS = { 'fabric-api': 'Fabric API', iris: 'Iris(셰이더)', sodium: 'Sodium', lithium: 'Lithium', 'ferrite-core': 'FerriteCore', immediatelyfast: 'ImmediatelyFast', 'dynamic-fps': 'Dynamic FPS', jei: 'JEI', appleskin: 'AppleSkin', 'chat-heads': 'Chat Heads' };
 
 let s = await window.launcher.do('state'), view = {}, page;
-const ui = { page: 'home', open: false, leaving: false, noModel: false, pop: null, shown: null, want: null, asking: false, copied: false };
+const ui = { page: 'home', open: false, leaving: false, noModel: false, pop: null, shown: null, want: null, asking: false, copied: false, people: false };
 const el = {}, timers = {};
 const later = (name, f, ms) => { clearTimeout(timers[name]); timers[name] = setTimeout(f, ms); };
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -40,7 +40,7 @@ function openPop(id) {
   // 다른 팝업을 보고 있으면 닫을 때까지 기다렸다가 띄워요.
   if (ui.pop && ui.pop !== 'loading' && WAITS.includes(id)) { if (ui.pop !== id && !waiting.includes(id)) waiting.push(id); return; }
   if (!ui.pop) el.from = document.activeElement;
-  change({ pop: id, shown: id, open: false, asking: false, copied: false });
+  change({ pop: id, shown: id, open: false, people: false, asking: false, copied: false });
   setTimeout(() => el.pop.querySelector('.box').focus({ preventScroll: true }), 60);
 }
 function closePop() {
@@ -53,10 +53,23 @@ function closePop() {
 // 팝업이 떠 있는 동안 뒤쪽 버튼은 눌리지도, Tab으로 옮겨 가지도 않게 해요. 창 버튼은 그대로 쓸 수 있어요.
 function lock() { for (const x of el.pop.parentElement.children) if (x !== el.pop && x.getAttribute('aria-label') !== '창 버튼') x.inert = !!ui.pop; }
 
+// ── 접속자 목록: 바뀌었을 때만 다시 그려요. 얼굴을 아직 못 받았거나 스킨이 없으면 기본 얼굴을 보여 줘요 ──
+let listed = '', size = {};
+function people() {
+  const { list } = s.server, now = JSON.stringify(list);
+  // 서버에 닿지 않게 되면 목록이 접히는 동안 마지막 내용을 그대로 둬요.
+  if (!list.length || now === listed) return;
+  listed = now;
+  el.who.replaceChildren(...list.map(({ name, face }) => {
+    const row = document.createElement('li'), img = document.createElement('img'), text = document.createElement('span');
+    img.src = face || 'assets/face.svg'; img.alt = ''; text.textContent = name; row.append(img, text); return row;
+  }));
+}
+
 // ── 화면 이동과 계정 메뉴 ────────────────────
 function go(to) {
   const from = ui.page, section = { settings: el.settings, shader: el.shaders }[to];
-  change({ page: to, open: false });
+  change({ page: to, open: false, people: false });
   if (section) setTimeout(() => section.querySelector('button').focus({ preventScroll: true, focusVisible: false }), 60);
   else (from === 'shader' ? el.photo : el.gear).focus({ preventScroll: true, focusVisible: false });
 }
@@ -77,6 +90,7 @@ const actions = {
   stageRef: (x) => { el.stage = x; }, blurRef: (x) => { el.blur = x; }, popRef: (x) => { el.pop = x; }, settingsRef: (x) => { el.settings = x; }, shaderRef: (x) => { el.shaders = x; }, gearRef: (x) => { el.gear = x; }, photoRef: (x) => { el.photo = x; }, modelRef: model,
   play: () => { if (view.busy !== 'true') run(s.account ? 'play' : 'signIn'); }, signIn: () => run('signIn'),
   toggle: () => change({ open: !ui.open }), close: () => change({ open: false }), change: () => leaveThen('signIn'), signOut: () => leaveThen('signOut'),
+  whoRef: (x) => { el.who = x; }, whoToggle: () => change({ people: !ui.people, open: false }), whoClose: () => change({ people: false }), whoKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); change({ people: false }); } },
   onKey: (e) => { if (e.key === 'Escape') { const box = e.currentTarget; change({ open: false }); box.querySelector('button').focus(); } },
   closePage: () => go('home'), toggleSettings: () => go(ui.page === 'settings' ? 'home' : 'settings'), toggleShader: () => go(ui.page === 'shader' ? 'home' : 'shader'), pageKey: (e) => { if (e.key === 'Escape') go('home'); },
   setMem: (e) => { s.settings.memory = Number(e.target.value); draw(); run('setting', 'memory', s.settings.memory); },
@@ -104,6 +118,10 @@ function values() {
   const v = { ...actions, ...fixed, version: s.version, dir: set.dir, nickname: account?.name ?? '' };
   const net = ui.asking ? 'wait' : s.server.status;
   Object.assign(v, { serverText: SERVER[net][0], serverColor: SERVER[net][1], serverWait: net === 'wait', serverOpen: String(net === 'open'), serverIsOpen: net === 'open', serverPlayers: s.server.players.toLocaleString('ko-KR') + '명 접속 중' });
+  // 서버가 이름을 보내 주지 않으면 인원만 보여 줘요. 여섯 명까지는 한 칸, 그보다 많으면 두 칸으로 놓아요.
+  const { list, players } = s.server, whoCan = net === 'open' && list.length > 0;
+  if (whoCan) size = { whoWide: String(list.length > 6), whoMore: players > list.length ? (players - list.length).toLocaleString('ko-KR') : '' };
+  Object.assign(v, { whoCan, whoShut: whoCan && ui.people, whoOpen: String(whoCan && ui.people), ...size });
 
   Object.assign(v, { jobStage: stage, loading: stage === 'run' || stage === 'fail', opening: !signing && ['check', 'open', 'play'].includes(stage), openLabel: { check: '업데이트 확인 중', play: '게임 실행 중' }[stage] ?? '게임 여는 중', jobValue: Math.floor(at), jobPercent: Math.floor(at) + '%', jobClip: `inset(0 ${(100 - at).toFixed(2)}% 0 0)`,
     jobTitle: stage === 'fail' ? (at > 0 ? '이어서 받기' : '다시 시도') : job?.update ? '업데이트 중' : '설치 중',
@@ -126,12 +144,12 @@ function values() {
   const p = s.shader?.p ?? (ui.pop ? 0 : 100);
   return Object.assign(v, { popOn: String(!!ui.pop), popIs: { [ui.shown ?? 'none']: true }, popX: !['loading', 'launcherLoad'].includes(ui.shown), game: s.game, missing: s.missing.map((m) => MODS[m] ?? m).join(', '), newVersion: s.release?.version ?? '', newValue: s.release?.p ?? 0, newText: (s.release?.p ?? 0) + '%', copyLabel: ui.copied ? '복사했어요' : '오류 기록 복사', asking: String(ui.asking), askLabel: ui.asking ? '확인하는 중' : '다시 확인', wantName: SHADERS[s.shader?.key ?? ui.want ?? 'off'], loadValue: p, loadText: p + '%' });
 }
-function draw() { view = values(); page.update(view); lock(); }
+function draw() { view = values(); page.update(view); people(); lock(); }
 
-view = values(); page = bind(document.body, () => view); page.update(view); page.on(); lock();
+view = values(); page = bind(document.body, () => view); page.update(view); page.on(); people(); lock();
 document.documentElement.hidden = false;
 new Slides(el.stage, el.blur);
-window.launcher.on('state', (next) => { const before = s.shader; if (next.skin !== s.skin) ui.noModel = false; s = next; watchShader(before); draw(); });
+window.launcher.on('state', (next) => { const before = s.shader; if (next.skin !== s.skin) ui.noModel = false; if (!next.server.list.length) ui.people = false; s = next; watchShader(before); draw(); });
 window.launcher.on('popup', openPop);
 s = await window.launcher.do('state'); draw();
 run('ready');

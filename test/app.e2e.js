@@ -4,13 +4,13 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fake, fakeServer } from './fake.js';
+import { crowd, fake, fakeServer } from './fake.js';
 
 const require = createRequire(import.meta.url), { _electron } = require('playwright');
 const shots = process.argv[2]; if (shots) await mkdir(shots, { recursive: true });
 const root = await mkdtemp(join(tmpdir(), 'mchdf-e2e-')), dir = join(root, 'game'), userData = join(root, 'user');
 // 런처는 revision이 큰 쪽을 쓰므로, 가짜 설정은 저장소의 pack.json보다 항상 크게 둬요.
-let server = await fakeServer(12); const port = server.port, f = await fake({ port, clientId: '', revision: 100001 });
+let server = await fakeServer(15, 0, 'Paper 26.3', crowd(12)); const port = server.port, f = await fake({ port, clientId: '', revision: 100001 });
 const env = { ...process.env, FAKE_GAME_SECONDS: '2', MCHDF_TEST: JSON.stringify({ endpoints: f.endpoints, userData, dir }) };
 let app, page, logs = [];
 const open = async () => {
@@ -29,7 +29,13 @@ const step = async (name, run) => { const t = Date.now(); await run(); console.l
 
 try {
   await open();
-  await step('서버 상태와 첫 화면', async () => { await see('12명 접속 중'); await shot('1-home'); });
+  await step('서버 상태와 첫 화면', async () => { await see('15명 접속 중'); await shot('1-home'); });
+  await step('접속자 목록을 펼치고 접는다', async () => {
+    const button = page.locator('.net button'), open = (on) => page.locator(`.who[data-open=${on}]`).waitFor({ state: 'attached' }); await button.click(); await open(true); await see('Player_01'); await see('외 3명이 더 있어요'); assert.equal(await page.locator('.who li').count(), 12);
+    // 얼굴은 한 명씩 받아서 차례로 바뀌어요.
+    await page.locator('.who li:last-child img[src^="data:image/png"]').waitFor(); assert.equal(f.o.hits.filter((p) => p.startsWith('/sessions/')).length, 12); assert.equal(await page.locator('.who li img').evaluateAll((all) => all.every((i) => i.naturalWidth === 8)), true); await shot('1-players');
+    await page.keyboard.press('Escape'); await open(false); await button.click(); await open(true); await page.mouse.click(300, 600); await open(false);
+  });
   await step('앱 등록 전에는 로그인할 수 없다고 알린다', async () => { await press('로그인'); await title('아직 로그인할 수 없어요'); await shot('2-not-ready'); await press('확인'); await closed(); });
   await app.close(); f.o.clientId = 'client'; f.o.revision++; await open();
   await step('로그인 창을 닫으면 팝업', async () => { await press('로그인'); await loginWindow((w) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.isModal()).close())); await title('로그인을 마치지 못했어요'); });
@@ -56,7 +62,7 @@ try {
     await press('게임만 켜기'); await see('게임 실행 중'); assert.doesNotMatch(await readFile(join(dir, 'launched.txt'), 'utf8'), /quickPlay/);
     assert.match(await readFile(join(dir, 'options.txt'), 'utf8'), /fullscreen:true/); assert.match(await readFile(join(dir, 'config/iris.properties'), 'utf8'), /BSL-10\.zip\nenableShaders=true/); await see('게임 시작');
   });
-  await step('다시 켜도 로그인과 설정이 남아 있다', async () => { await app.close(); server = await fakeServer(3, port); await open(); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await see('3명 접속 중'); await press('셰이더'); await page.locator('.pick[aria-pressed=true]', { hasText: 'BSL' }).waitFor(); await press('셰이더 닫기'); await page.waitForTimeout(400); });
+  await step('다시 켜도 로그인과 설정이 남아 있다', async () => { await app.close(); server = await fakeServer(3, port, 'Paper 26.3', crowd(3)); await open(); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await see('3명 접속 중'); assert.equal(await page.locator('.who li img[src^="data:image/png"]').count(), 3); assert.equal(f.o.hits.filter((p) => p.startsWith('/sessions/')).length, 12); await press('셰이더'); await page.locator('.pick[aria-pressed=true]', { hasText: 'BSL' }).waitFor(); await press('셰이더 닫기'); await page.waitForTimeout(400); });
   await step('켤 때 새 모드를 찾아 받는다', async () => { await app.close(); f.o.iris = '2.0'; await open(); for (let n = 0; n < 100 && !(await readFile(join(dir, 'mods/iris-2.0.jar')).catch(() => null)); n++) await page.waitForTimeout(100); await see('게임 시작'); await readFile(join(dir, 'mods/iris-2.0.jar')); });
   await step('서버 버전이 바뀌었는데 Fabric이 없으면 알리고, 혼자서는 할 수 있다', async () => {
     await app.close(); await server.close(); server = await fakeServer(5, port, 'Paper 26.4'); await open(); await title('아직 접속할 수 없어요'); await see('서버가 26.4 버전으로'); await shot('10-not-yet');

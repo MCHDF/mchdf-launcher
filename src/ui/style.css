@@ -2,7 +2,7 @@
 html{overflow:hidden;user-select:none}
 img{-webkit-user-drag:none}
 .drag{position:absolute;inset:0 0 auto;height:92px;-webkit-app-region:drag}
-button,input,.box{-webkit-app-region:no-drag}
+button,input,.box,.who{-webkit-app-region:no-drag}
 .about .path{max-width:480px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body{margin:0;font-family:'Gothic A1','Apple SD Gothic Neo','Malgun Gothic',sans-serif;word-break:keep-all}
 button{font:inherit}
@@ -37,6 +37,17 @@ button{font:inherit}
 .menu[data-open=true] .item+.item{transition-delay:.13s,.13s,0s}
 .win path{transform-origin:3.5px 2.5px;transition:transform .34s cubic-bezier(.3,1.45,.45,1)}
 .win[aria-expanded=true] path{transform:scaleY(-1)}
+.chev path{transform-origin:3.5px 2.5px;transition:transform .34s cubic-bezier(.3,1.45,.45,1)}
+.win[aria-expanded=true]~.chev path{transform:scaleY(-1)}
+.who{position:absolute;left:50%;top:88px;width:264px;box-sizing:border-box;padding:18px 24px;border-radius:8px;background:#2B2336;box-shadow:0 6px 0 #17111F,0 24px 60px rgba(8,6,12,.55);color:#FFFFFF;transform:translateX(-50%);clip-path:inset(0 -70px 100% -70px);visibility:hidden;transition:clip-path .22s cubic-bezier(.45,.05,.55,.95),visibility 0s .22s}
+.who[data-wide=true]{width:500px}
+.who[data-open=true]{clip-path:inset(0 -70px -90px -70px);visibility:visible;transition:clip-path .4s cubic-bezier(.25,.6,.2,1),visibility 0s}
+.who ul{display:grid;grid-template-columns:minmax(0,1fr);column-gap:24px;max-height:432px;margin:0;padding:0;overflow-y:auto;list-style:none;scrollbar-width:thin;scrollbar-color:#6B5F7C transparent}
+.who[data-wide=true] ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+.who li{display:flex;align-items:center;gap:14px;height:48px;min-width:0}
+.who img{flex:none;width:32px;height:32px;image-rendering:pixelated}
+.who li span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:16px;line-height:1.4;white-space:nowrap}
+.who p{margin:8px 0 4px;font-size:14px;line-height:1.4;font-weight:500;color:#DDD8E4}
 .name{animation:name .35s ease-out}
 @keyframes name{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.beat[data-on=true] .heart,.beat[data-on=true] .echo,.gauge,.dots,.name,.wave i,.model[data-ready=true]{animation:none}.menu,.menu .item,.menu[data-open=true],.menu[data-open=true] .item,.win path,.item span,.veil,.veil[data-on=true],.gear svg,.photo svg,.model,.model[data-ready=true][data-away=true],.preview,.preview[data-on=true],.preview img,.settings,.settings[data-open=true]{transition:none}}
@@ -64,7 +75,7 @@ a.pbtn,a.pbtn:hover{color:#FFFFFF}
 .load i{flex:1;height:16px;border-radius:4px;overflow:hidden;background:#17111F}
 .load i b{display:block;height:100%;background:#FFFFFF;transition:width .12s linear}
 .load>b{width:48px;font-size:18px;text-align:right;font-variant-numeric:tabular-nums}
-@media (prefers-reduced-motion:reduce){.pop,.pop[data-on=true],.box,.pop[data-on=true] .box,.load i b{transition:none}}
+@media (prefers-reduced-motion:reduce){.chev path,.who,.who[data-open=true]{transition:none}.pop,.pop[data-on=true],.box,.pop[data-on=true] .box,.load i b{transition:none}}
 .veil{opacity:0;transition:opacity .25s ease-in}
 .veil[data-on=true]{opacity:1;transition:opacity .45s ease-out}
 .gear svg{transition:transform .5s cubic-bezier(.3,1.45,.45,1)}

@@ -5,6 +5,7 @@ export const endpoints = {
   xbl: 'https://user.auth.xboxlive.com/user/authenticate',
   xsts: 'https://xsts.auth.xboxlive.com/xsts/authorize',
   minecraft: 'https://api.minecraftservices.com',
+  sessions: 'https://sessionserver.mojang.com',
   versions: 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json',
   java: 'https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json',
   assets: 'https://resources.download.minecraft.net',

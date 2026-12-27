@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import * as auth from '../src/main/auth.js';
 import { set } from '../src/main/endpoints.js';
+import { BadSkin, cutFace, faces } from '../src/main/faces.js';
 import { buildArgs, errorLog, writeOptions, writeServers } from '../src/main/game.js';
 import { allowed, install, mavenPath, readPlan, repair, safe } from '../src/main/install.js';
 import { loadPack, valid } from '../src/main/pack.js';
@@ -12,20 +13,59 @@ import { ping } from '../src/main/ping.js';
 import { getShader, updateShaders, useShader } from '../src/main/shaders.js';
 import { clean, memoryLimits } from '../src/main/store.js';
 import { findLauncher, newer, versionIn } from '../src/main/updates.js';
-import { fake, fakeServer } from './fake.js';
+import { crowd, fake, fakeServer } from './fake.js';
 
 let f, dir;
 before(async () => { f = await fake(); set(f.endpoints); });
 after(() => f.close());
-beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'mchdf-')); Object.assign(f.o, { revision: 1, iris: '1.0', xerr: 0, approved: true, owns: true, refreshOk: true, down: null, fabric264: true, bsl11: false, release: null, badRelease: false }); });
+beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'mchdf-')); Object.assign(f.o, { revision: 1, iris: '1.0', xerr: 0, approved: true, owns: true, refreshOk: true, down: null, fabric264: true, bsl11: false, release: null, badRelease: false, busy: false, noProfile: null }); });
 const has = (p) => readFile(join(dir, p)).then(() => true, () => false);
 const kind = (k) => (e) => e.kind === k;
 
 test('서버에 물어보면 접속 인원을 알려 준다', async () => {
   const s = await fakeServer(7);
-  assert.deepEqual(await ping({ host: '127.0.0.1', port: s.port }), { players: 7, version: 'Paper 26.3' });
+  assert.deepEqual(await ping({ host: '127.0.0.1', port: s.port }), { players: 7, version: 'Paper 26.3', list: [] });
   await s.close();
   await assert.rejects(ping({ host: '127.0.0.1', port: s.port }, 500));
+});
+
+test('서버가 보내 준 접속자를 이름순으로 알려 주고, 숨긴 사람과 안내 문구는 뺀다', async () => {
+  const s = await fakeServer(5, 0, 'Paper 26.3', [...crowd(3), { name: '.Bedrock', id: '00000000-0000-0000-0009-000000000001' }, null, { name: 'NoId' }]);
+  const { players, list } = await ping({ host: '127.0.0.1', port: s.port }); await s.close();
+  assert.equal(players, 5); assert.deepEqual(list.map((p) => p.name), ['.Bedrock', 'Player_01', 'Player_02', 'Player_03']);
+  assert.equal(list[1].id, '00000001000040008000000000000000');
+});
+
+test('스킨에서 얼굴을 자르고 모자를 겹친다', () => {
+  const skin = (h) => Buffer.alloc(64 * h * 4), paint = (b, x, y, c) => b.set(c, (y * 64 + x) * 4);
+  const s = skin(64); for (let y = 8; y < 16; y++) for (let x = 8; x < 16; x++) paint(s, x, y, [x, y, 1, 255]);
+  paint(s, 42, 11, [9, 9, 9, 255]);
+  const face = cutFace(s, 64, 64), at = (x, y) => [...face.subarray((y * 8 + x) * 4, (y * 8 + x) * 4 + 4)];
+  assert.equal(face.length, 256); assert.deepEqual(at(0, 0), [8, 8, 1, 255]); assert.deepEqual(at(7, 7), [15, 15, 1, 255]); assert.deepEqual(at(2, 3), [9, 9, 9, 255]);
+  // 예전 형식에서 모자 부분이 통째로 칠해져 있으면 얼굴만 써요.
+  const old = skin(32).fill(255); for (let y = 8; y < 16; y++) for (let x = 8; x < 16; x++) paint(old, x, y, [1, 2, 3, 255]);
+  assert.deepEqual([...cutFace(old, 64, 32).subarray(0, 4)], [1, 2, 3, 255]);
+  assert.throws(() => cutFace(Buffer.alloc(16), 2, 2), BadSkin);
+});
+
+test('얼굴은 한 명씩 사이를 두고 묻고, 저장해 두고 하루 동안 다시 묻지 않는다', async () => {
+  const ids = [1, 2, 3].map((n) => `0000000${n}000040008000000000000000`), file = join(dir, 'faces.json'), asked = () => f.o.hits.filter((p) => p.startsWith('/sessions/')).length;
+  let time = 1e12, drawn = 0; const make = () => faces(file, { gap: 60, now: () => time, draw: async () => `face${++drawn}` });
+  f.o.hits.length = 0; f.o.noProfile = [ids[2]]; let book = await make(); const t = Date.now(), shown = [];
+  await Promise.all([book.load([...ids, '00000000000000000009000000000001'], (id) => shown.push(id)), book.load(ids)]);
+  assert.ok(Date.now() - t >= 110); assert.deepEqual(shown, ids); assert.equal(asked(), 3); assert.deepEqual(ids.map(book.get), ['face1', 'face2', '']);
+  // 런처를 다시 켜도 저장한 얼굴을 써요. 없는 사람도 다시 묻지 않아요.
+  book = await make(); await book.load(ids); assert.equal(asked(), 3); assert.equal(book.get(ids[0]), 'face1');
+  // 하루가 지나면 다시 묻되, 스킨이 그대로면 그림은 다시 받지 않아요.
+  time += 25 * 3_600_000; await book.load(ids); assert.equal(asked(), 6); assert.equal(drawn, 2);
+});
+
+test('Mojang이 너무 많이 물었다고 하면 멈추고 10분 쉰다', async () => {
+  const ids = [1, 2, 3].map((n) => `0000000${n}000040008000000000000000`), asked = () => f.o.hits.filter((p) => p.startsWith('/sessions/')).length;
+  let time = 1e12; const book = await faces(join(dir, 'faces.json'), { gap: 1, now: () => time, draw: async () => 'face' });
+  f.o.hits.length = 0; f.o.busy = true; await book.load(ids); assert.equal(asked(), 1); f.o.busy = false;
+  time += 300_000; await book.load(ids); assert.equal(asked(), 1); assert.equal(book.get(ids[0]), '');
+  time += 301_000; await book.load(ids); assert.equal(asked(), 4); assert.equal(book.get(ids[0]), 'face');
 });
 
 test('게임, Java, Fabric, 모드를 한 번에 받고 다음에는 다시 받지 않는다', async () => {
