@@ -1,10 +1,13 @@
 {
-  "revision": 1,
-  "microsoftClientId": "",
+  "revision": 2,
+  "microsoftClientId": "780dfc30-e852-4c8a-a7c2-c024c34cbcc8",
   "server": { "name": "MCHDF", "host": "play.mchdf.moe", "port": 25565 },
   "minecraft": "26.3",
   "fabricLoader": "latest",
-  "mods": ["fabric-api", "iris", "sodium"],
+  "mods": [
+    "fabric-api", "iris", "sodium", "lithium", "ferrite-core", "immediatelyfast", "dynamic-fps",
+    "jei", "appleskin", "chat-heads"
+  ],
   "shaders": {
     "sildurs": { "project": "sildurs-vibrant-shaders", "file": "medium" },
     "bsl": { "project": "bsl-shaders" },
