@@ -18,7 +18,7 @@ import { crowd, fake, fakeServer } from './fake.js';
 let f, dir;
 before(async () => { f = await fake(); set(f.endpoints); });
 after(() => f.close());
-beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'mchdf-')); Object.assign(f.o, { revision: 1, iris: '1.0', xerr: 0, approved: true, owns: true, refreshOk: true, down: null, fabric264: true, bsl11: false, release: null, badRelease: false, busy: false, noProfile: null }); });
+beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'mchdf-')); Object.assign(f.o, { revision: 1, iris: '1.0', xerr: 0, approved: true, owns: true, named: false, bedrock: false, refreshOk: true, down: null, fabric264: true, bsl11: false, release: null, badRelease: false, busy: false, noProfile: null }); });
 const has = (p) => readFile(join(dir, p)).then(() => true, () => false);
 const kind = (k) => (e) => e.kind === k;
 
@@ -155,13 +155,28 @@ test('셰이더를 받아서 Iris 설정에 적는다', async () => {
 });
 
 test('로그인하고, 문제마다 알맞은 까닭을 알려 준다', async () => {
-  const b = auth.begin('client'); assert.equal(auth.answer('https://login.example/?code=1', b.state), null); assert.equal(auth.answer(`http://localhost/?code=good&state=${b.state}`, b.state), 'good');
-  assert.throws(() => auth.answer('http://localhost/?code=good&state=other', b.state), kind('loginFail')); assert.throws(() => auth.answer(`http://localhost/?error=access_denied&state=${b.state}`, b.state), kind('closed'));
-  const s = await auth.finish('client', 'good', b.verifier); assert.deepEqual([s.profile.name, s.profile.slim, s.access], ['MCHDF', true, 'token-mc']);
+  const b = { ...auth.begin('client', 'http://localhost:1'), code: 'good' }; assert.equal(auth.answer('/other?code=1', b.state), null); assert.equal(auth.answer('/?code=good&state=other', b.state), null); assert.equal(auth.answer(`/?code=good&state=${b.state}`, b.state), 'good');
+  assert.throws(() => auth.answer(`/?state=${b.state}`, b.state), kind('loginFail')); assert.throws(() => auth.answer(`/?error=access_denied&state=${b.state}`, b.state), kind('closed'));
+  const s = await auth.finish('client', b); assert.deepEqual([s.profile.name, s.profile.slim, s.access], ['MCHDF', true, 'token-mc']);
   assert.equal(await auth.refresh('client', s), s); assert.equal((await auth.refresh('client', { ...s, until: 0 })).access, 'token-mc');
-  for (const [change, want] of [[{ owns: false }, 'noGame'], [{ approved: false }, 'notReady'], [{ xerr: 2148916233 }, 'noGame'], [{ xerr: 2148916238 }, 'xbox']]) { Object.assign(f.o, { owns: true, approved: true, xerr: 0 }, change); await assert.rejects(auth.finish('client', 'good', b.verifier), kind(want)); }
-  f.o.xerr = 0; f.o.refreshOk = false; await assert.rejects(auth.refresh('client', { ...s, until: 0 }), kind('expired'));
-  f.o.down = () => true; await assert.rejects(auth.finish('client', 'good', b.verifier), kind('offline'));
+  for (const [change, want] of [[{ owns: false }, 'noGame'], [{ owns: false, named: true }, 'noGame'], [{ owns: false, named: true, bedrock: true }, 'noGame'], [{ approved: false }, 'notReady'], [{ xerr: 2148916233 }, 'noGame'], [{ xerr: 2148916238 }, 'xbox']]) { Object.assign(f.o, { owns: true, named: false, bedrock: false, approved: true, xerr: 0 }, change); await assert.rejects(auth.finish('client', b), kind(want)); }
+  // 소유를 확인하지 않은 로그인은 남아 있어도 다시 확인해요.
+  Object.assign(f.o, { xerr: 0, owns: false }); await assert.rejects(auth.refresh('client', { ...s, owned: undefined }), kind('noGame')); f.o.owns = true;
+  f.o.refreshOk = false; await assert.rejects(auth.refresh('client', { ...s, until: 0 }), kind('expired'));
+  f.o.down = () => true; await assert.rejects(auth.finish('client', b), kind('offline'));
+});
+
+test('브라우저에서 돌아온 코드를 받고, 그만두거나 오래 걸리면 끝낸다', async () => {
+  const visit = (q) => async (url) => { const u = new URL(url).searchParams; setTimeout(() => fetch(`${u.get('redirect_uri')}/?${q(u.get('state'))}`).catch(() => {})); };
+  const a = await auth.askBrowser('client', { open: visit((s) => `code=good&state=${s}`) }); assert.equal(a.code, 'good'); assert.match(a.redirect, /^http:\/\/localhost:\d+$/);
+  await assert.rejects(auth.askBrowser('client', { open: visit((s) => `error=access_denied&state=${s}`) }), kind('closed'));
+  await assert.rejects(auth.askBrowser('client', { open: visit(() => 'code=good&state=other'), limit: 200 }), kind('closed'));
+  const stop = new AbortController(); await assert.rejects(auth.askBrowser('client', { signal: stop.signal, open: async () => stop.abort(new Error('stopped')) }), /stopped/);
+});
+
+test('진짜 주소와 가짜 로그인 주소를 섞을 수 없고, 런처의 이름을 밝힌다', async () => {
+  assert.throws(() => set({ msAuth: f.endpoints.msAuth })); assert.throws(() => set({ ...f.endpoints, versions: 'https://piston-meta.mojang.com/x' }));
+  await install(f.pack(), dir); assert.ok([...f.o.agents].some((x) => /^MCHDF\/mchdf-launcher\/\d/.test(x))); assert.ok(![...f.o.agents].some((x) => /^minecraft-launcher/.test(x)));
 });
 
 test('오류 기록에서 로그인 토큰을 가린다', async () => {

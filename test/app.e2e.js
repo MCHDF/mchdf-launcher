@@ -8,13 +8,13 @@ import { crowd, fake, fakeServer } from './fake.js';
 
 const require = createRequire(import.meta.url), { _electron } = require('playwright');
 const shots = process.argv[2]; if (shots) await mkdir(shots, { recursive: true });
-const root = await mkdtemp(join(tmpdir(), 'mchdf-e2e-')), dir = join(root, 'game'), userData = join(root, 'user');
+const root = await mkdtemp(join(tmpdir(), 'mchdf-e2e-')), dir = join(root, '.mchdf'), userData = join(root, 'mchdf-launcher');
 // 런처는 revision이 큰 쪽을 쓰므로, 가짜 설정은 저장소의 pack.json보다 항상 크게 둬요.
 let server = await fakeServer(15, 0, 'Paper 26.3', crowd(12)); const port = server.port, f = await fake({ port, clientId: '', revision: 100001 });
-const env = { ...process.env, FAKE_GAME_SECONDS: '2', MCHDF_TEST: JSON.stringify({ endpoints: f.endpoints, userData, dir }) };
+const env = { ...process.env, FAKE_GAME_SECONDS: '2', FAKE_LAUNCHER: JSON.stringify({ endpoints: f.endpoints, appData: root }) };
 let app, page, logs = [];
 const open = async () => {
-  app = await _electron.launch({ executablePath: require('electron'), args: ['.', '--no-sandbox', '--password-store=basic', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], env });
+  app = await _electron.launch({ executablePath: require('electron'), args: ['-r', join(import.meta.dirname, 'hooks.cjs'), '.', '--no-sandbox', '--password-store=basic', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], env });
   app.process().stderr.on('data', (d) => logs.push(String(d))); page = await app.firstWindow(); page.setDefaultTimeout(10_000);
   page.on('pageerror', (e) => { throw e; }); page.on('console', (m) => { if (m.type() === 'error') logs.push('page: ' + m.text()); });
   await page.waitForSelector('html:not([hidden])', { state: 'attached' });
@@ -24,7 +24,13 @@ const see = (text) => page.getByText(text, { exact: false }).filter({ visible: t
 const press = (name) => page.getByRole('button', { name, exact: true }).filter({ visible: true }).first().click();
 const title = (text) => page.locator('.pop[data-on=true] h2', { hasText: text }).waitFor();
 const closed = () => page.locator('.pop[data-on=false]').waitFor({ state: 'attached' });
-const loginWindow = async (act) => { const w = app.windows().find((x) => x !== page) ?? await app.waitForEvent('window'); await w.waitForSelector('#ok'); await act(w); };
+// 런처가 연 주소를 사람 대신 열어요. deny를 켜면 Microsoft 화면에서 거절한 것처럼 돌아와요.
+const opened = () => app.evaluate(() => globalThis.opened);
+const useBrowser = async ({ deny } = {}) => {
+  const asked = new URL((await opened()).at(-1)), back = asked.searchParams.get('redirect_uri'), state = asked.searchParams.get('state'); assert.match(back, /^http:\/\/localhost:\d+$/); assert.equal(asked.origin, f.base);
+  assert.equal((await fetch(`${back}/?code=good&state=other`)).status, 404, '우리가 시작하지 않은 로그인은 받지 않는다');
+  const link = deny ? `${back}/?error=access_denied&state=${state}` : /href="([^"]+)"/.exec(await (await fetch(asked)).text())[1], res = await fetch(link); assert.equal(res.status, 200); return res.text();
+};
 const step = async (name, run) => { const t = Date.now(); await run(); console.log(`ok  ${name} (${Date.now() - t}ms)`); };
 
 try {
@@ -43,8 +49,14 @@ try {
   });
   await step('앱 등록 전에는 로그인할 수 없다고 알린다', async () => { await press('로그인'); await title('아직 로그인할 수 없어요'); await shot('2-not-ready'); await press('확인'); await closed(); });
   await app.close(); f.o.clientId = 'client'; f.o.revision++; await open();
-  await step('로그인 창을 닫으면 팝업', async () => { await press('로그인'); await loginWindow((w) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((x) => x.isModal()).close())); await title('로그인을 마치지 못했어요'); });
-  await step('다시 로그인', async () => { await press('다시 로그인'); await loginWindow((w) => w.click('#ok')); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await page.locator('canvas.model[data-ready=true]').waitFor(); assert.equal(await page.locator('canvas.guest').count(), 0); await shot('3-signed-in'); });
+  await step('로그인은 브라우저에서 하고, 취소할 수 있다', async () => {
+    await press('로그인'); await title('브라우저에서 로그인해 주세요'); assert.equal(app.windows().length, 1); await see('공식 제품이 아니에요'); await shot('2-browser');
+    await press('브라우저 다시 열기'); for (let n = 0; n < 50 && (await opened()).length < 2; n++) await page.waitForTimeout(50); const [a, b] = await opened(); assert.equal(a, b);
+    await press('취소'); await closed(); await page.getByRole('button', { name: '로그인', exact: true }).waitFor(); await assert.rejects(fetch(new URL(a).searchParams.get('redirect_uri')));
+  });
+  await step('Microsoft 화면에서 거절하면 팝업', async () => { await press('로그인'); await title('브라우저에서 로그인해 주세요'); assert.match(await useBrowser({ deny: true }), /마치지 못했어요/); await title('로그인을 마치지 못했어요'); });
+  await step('게임이 없는 계정으로는 로그인할 수 없다', async () => { f.o.owns = false; f.o.named = true; await press('다시 로그인'); await title('브라우저에서 로그인해 주세요'); await useBrowser(); await title('마인크래프트가 없는 계정이에요'); assert.equal(await readFile(join(userData, 'account.bin')).then(() => 1, () => 0), 0); f.o.owns = true; });
+  await step('다시 로그인', async () => { await press('다른 계정으로 로그인'); await title('브라우저에서 로그인해 주세요'); assert.match(await useBrowser(), /마쳤어요/); await closed(); await page.getByRole('button', { name: 'MCHDF', exact: true }).waitFor(); await page.locator('canvas.model[data-ready=true]').waitFor(); assert.equal(await page.locator('canvas.guest').count(), 0); await shot('3-signed-in'); });
   await step('설치하고 게임 실행, 서버로 바로 접속', async () => {
     f.o.slow = 1500; f.o.slowName = 'client.jar'; await press('게임 시작'); await see('설치 중'); await see('받는 중'); await shot('4-installing'); await see('게임 실행 중'); f.o.slow = 0;
     const args = await readFile(join(dir, 'launched.txt'), 'utf8'); assert.match(args, new RegExp(`--quickPlayMultiplayer 127.0.0.1:${port}`)); assert.match(args, /--accessToken token-mc/);
@@ -60,7 +72,7 @@ try {
   });
   await step('설정과 파일 검사', async () => {
     await press('설정'); await page.waitForTimeout(500); await writeFile(join(dir, 'versions/26.3/26.3.jar'), 'broken'); await press('검사하기'); await see('망가진 파일 1개를 다시 받았어요');
-    await page.getByRole('group', { name: '게임 화면' }).getByRole('button', { name: '전체 화면' }).click(); await shot('8-settings'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    await page.getByRole('group', { name: '게임 화면' }).getByRole('button', { name: '전체 화면' }).click(); await see('비공식 런처예요'); await shot('8-settings'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);
   });
   await step('서버가 닫히면 팝업, 게임만 켜기', async () => {
     await server.close(); await press('게임 시작'); await title('서버가 닫혀 있어요'); await see('서버 닫힘'); await shot('9-server-closed'); await press('다시 확인'); await see('확인하는 중'); await see('다시 확인');

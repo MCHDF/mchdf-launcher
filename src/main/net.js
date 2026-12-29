@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream, readFileSync } from 'node:fs';
 import { mkdir, rename, rm, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
-const AGENT = 'minecraft-launcher/1.0';
+// 어느 서버에든 이 런처의 이름을 그대로 밝혀요.
+const AGENT = `MCHDF/mchdf-launcher/${JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version}`;
 const STALL = 30_000;
 let fetcher = (...a) => globalThis.fetch(...a);
 export const useFetch = (f) => { fetcher = f; };

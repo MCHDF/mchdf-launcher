@@ -30,10 +30,11 @@ export async function fake(options = {}) {
     'POST /xbl': (b) => (JSON.parse(b).Properties.RpsTicket === 'd=token-ms' ? { Token: 'xbl', DisplayClaims: { xui: [{ uhs: 'uhs' }] } } : [401, {}]),
     'POST /xsts': () => (o.xerr ? [401, { XErr: o.xerr }] : { Token: 'xsts', DisplayClaims: { xui: [{ uhs: 'uhs' }] } }),
     'POST /mc/authentication/login_with_xbox': (b) => (!o.approved ? [403, { errorMessage: 'Invalid app registration' }] : JSON.parse(b).identityToken === 'XBL3.0 x=uhs;xsts' ? { access_token: 'token-mc', expires_in: 86400 } : [401, {}]),
-    'GET /mc/minecraft/profile': () => (o.owns ? { id: 'abc123', name: 'MCHDF', skins: [{ state: 'ACTIVE', url: `${base}/blob/skin.png`, variant: 'SLIM' }], capes: [] } : [404, {}]),
+    'GET /mc/entitlements/license': (_, url) => (!url.searchParams.get('requestId') ? [400, {}] : { items: o.owns ? [{ name: 'product_minecraft', source: 'PURCHASE' }, { name: 'game_minecraft', source: 'PURCHASE' }] : o.bedrock ? [{ name: 'product_minecraft_bedrock', source: 'PURCHASE' }] : [] }),
+    'GET /mc/minecraft/profile': () => (o.owns || o.named ? { id: 'abc123', name: 'MCHDF', skins: [{ state: 'ACTIVE', url: `${base}/blob/skin.png`, variant: 'SLIM' }], capes: [] } : [404, {}]),
   };
   const web = createServer(async (req, res) => {
-    let body = ''; for await (const c of req) body += c;
+    let body = ''; for await (const c of req) body += c; (o.agents ??= new Set()).add(req.headers['user-agent']);
     const url = new URL(req.url, base); o.hits.push(url.pathname);
     if (o.down?.(url.pathname)) return res.destroy();
     if (url.pathname === '/ms/authorize') { res.setHeader('Content-Type', 'text/html'); return res.end(`<title>login</title><a id="ok" href="${url.searchParams.get('redirect_uri')}/?code=good&state=${url.searchParams.get('state')}">sign in</a>`); }

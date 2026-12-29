@@ -1,10 +1,22 @@
 # MCHDF 런처
 
+> **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
+> MCHDF 런처는 Mojang이나 Microsoft와 관계없는 비공식 런처예요.
+
 MCHDF 마인크래프트 서버에 바로 접속하는 윈도우용 런처예요. 게임, Java, Fabric과 모드를 알아서 받고, 서버 상태와 접속 인원을 보여 주고, 셰이더를 골라 쓸 수 있어요.
 
 ## 로그인
 
-Microsoft 앱은 등록했고 `pack.json`의 `microsoftClientId`에 ID가 들어 있어요. 마인크래프트 API 승인은 2026년 12월 27일에 신청했고, 승인이 나기 전에는 로그인해도 "아직 로그인할 수 없어요"라고 나와요. 승인이 나면 고칠 것 없이 바로 로그인돼요.
+마인크래프트 자바 에디션을 가진 Microsoft 계정으로만 게임을 켤 수 있어요. 오프라인 모드나 닉네임만 넣고 하는 방법은 없어요.
+
+1. 런처가 사람이 쓰는 브라우저로 Microsoft 로그인 페이지(`login.microsoftonline.com`)를 열어요. 런처 안에는 로그인 화면이 없어서 비밀번호를 볼 수 없어요.
+2. 로그인을 마치면 브라우저가 이 컴퓨터 안에서만 열리는 주소(`http://localhost`)로 코드를 돌려줘요. PKCE와 `state`로 우리가 시작한 로그인인지 확인해요.
+3. 그 코드로 Microsoft, Xbox Live, XSTS, 마인크래프트 서비스에 차례로 로그인해요.
+4. 게임을 가진 계정인지(`/entitlements/license`), 게임 프로필이 있는지(`/minecraft/profile`) 확인해요. 하나라도 확인되지 않으면 로그인되지 않아요.
+
+로그인 정보는 윈도우 계정으로 암호화해서 이 컴퓨터에만 저장하고, Microsoft와 마인크래프트 말고는 어디에도 보내지 않아요. 로그아웃하면 지워요. 오류 기록을 복사할 때는 토큰을 가려요.
+
+Microsoft 앱은 이 런처용으로 직접 등록했고, `pack.json`의 `microsoftClientId`에 ID가 들어 있어요. 아직 마인크래프트 API 승인을 받지 못해서, 지금은 로그인해도 "아직 로그인할 수 없어요"라고 나와요. 승인이 나면 고칠 것 없이 바로 로그인돼요.
 
 앱을 새로 등록하면 승인도 다시 받아야 해요. 그때는 개인 Microsoft 계정용으로 등록하고, "모바일 및 데스크톱 애플리케이션" 플랫폼에 리디렉션 주소 `http://localhost`를 넣어요. 클라이언트 비밀은 필요 없어요.
 
@@ -46,12 +58,32 @@ npm start
 ```
 
 - `npm test`: 가짜 서버로 하는 빠른 테스트
-- `xvfb-run -a npm run test:app`: 실제 앱 창으로 로그인부터 게임 종료까지 확인 (리눅스, `npm install --no-save playwright` 필요)
-- `xvfb-run -a npm run smoke`: 실제 게임을 받아 첫 화면까지 켜 보기 (리눅스)
+- `xvfb-run -a npm run test:app`: 실제 앱 창으로 로그인부터 게임 종료까지 확인 (리눅스, `npm install --no-save playwright` 필요). 서버도 게임도 모두 가짜라서 진짜 게임은 받지도 켜지도 않아요
+- `npm run smoke`: 실제 게임, 모드, 셰이더 파일을 받아 온전한지 확인 (리눅스). 로그인하지 않으므로 게임은 켜지 않아요
 - `npm run dist`: 윈도우 설치 파일 만들기
 
 푸시할 때마다 GitHub Actions가 위 검사를 모두 하고 설치 파일을 만들어요. `package.json`의 `version`을 올리고 `v1.0.0`처럼 태그를 푸시하거나 GitHub에서 그 태그로 새 릴리즈를 만들면, 검사가 끝난 뒤 Releases에 설치 파일이 올라가요.
 
 ## 쓰인 것
 
-[Galmuri](https://github.com/quiple/galmuri)와 Gothic A1 글꼴(SIL OFL 1.1), [skinview3d](https://github.com/bs-community/skinview3d)(MIT), Electron(MIT). MCHDF 런처는 Mojang이나 Microsoft의 공식 제품이 아니에요.
+[Galmuri](https://github.com/quiple/galmuri)와 Gothic A1 글꼴(SIL OFL 1.1), [skinview3d](https://github.com/bs-community/skinview3d)(MIT), Electron(MIT). 게임, Java, 모드, 셰이더 파일은 이 저장소에 없고, Mojang, Fabric, Modrinth의 공식 주소에서 받아요.
+
+## About this application (English)
+
+MCHDF Launcher is an independent, third-party Windows launcher for players of one community server, `play.mchdf.moe`. It is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft.
+
+**What it does.** It installs Minecraft: Java Edition, Java, Fabric and a short list of mods, starts the game, and joins the server. It also shows the server status and online players, and lets the player choose a shader pack. All settings are public in [`pack.json`](pack.json).
+
+**Sign-in and ownership.** Code: [`src/main/auth.js`](src/main/auth.js).
+
+- The launcher opens Microsoft's own sign-in page in the player's default browser (authorization code flow with PKCE, public client, no secret). It has no sign-in form or embedded login window and never sees a password.
+- Microsoft returns the code to a temporary `http://localhost` listener bound to 127.0.0.1. The launcher then signs in to Xbox Live, XSTS and Minecraft services.
+- The launcher checks `/entitlements/license` and `/minecraft/profile`. Without both, sign-in fails and the game cannot be started.
+- There is no offline mode, local-username profile, demo mode or alternative authentication service, including in development and testing. Automated tests use a mock server on 127.0.0.1 with a fake game file; they never download or start Minecraft.
+- It uses only its own Entra application ID, and identifies itself as `MCHDF/mchdf-launcher` in its User-Agent.
+
+**Account data.** Tokens are encrypted with Windows account protection (DPAPI), stay on the player's computer, are sent only to Microsoft, Xbox and Minecraft services and to the game itself, and are deleted on sign-out. There is no telemetry or launcher server.
+
+**Minecraft files.** No Minecraft code or game files are included. Game files come from Mojang's servers, and mods and shaders from Modrinth and Fabric, each checked against its published checksum.
+
+**Skins and capes.** The launcher shows the signed-in player's own active skin and official cape from their Minecraft profile, and the faces of online players from their public Mojang profiles. It does not sell, add or enable any capes.

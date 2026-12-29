@@ -130,7 +130,7 @@ const actions = {
   setMem: (e) => { s.settings.memory = Number(e.target.value); draw(); run('setting', 'memory', s.settings.memory); },
   openFolder: () => run('openFolder'), moveFolder: () => { if (view.working !== 'true') run('moveFolder'); }, check: () => { if (view.checkOff !== 'true') run('check'); },
   minimize: () => run('minimize'), quit: () => run('close'), buy: () => run('buy'),
-  popClose: () => { if (ui.pop === 'launcherLoad') return; if (ui.pop === 'loading') run('stopShader'); closePop(); }, popKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); actions.popClose(); } },
+  popClose: () => { if (ui.pop === 'launcherLoad') return; if (ui.pop === 'loading') run('stopShader'); if (ui.pop === 'browser') run('stopSignIn'); closePop(); }, popKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); actions.popClose(); } },
   popLogin: () => { closePop(); run('signIn'); }, popRestart: () => { closePop(); run('play'); }, popPlay: () => { closePop(); run('play', { alone: true }); }, popReget: () => { closePop(); run('shader', ui.want); },
   popUpdate: () => { openPop('launcherLoad'); run('updateLauncher'); },
   popCheck: () => { el.from = null; closePop(); go('settings'); run('check'); },
@@ -183,7 +183,7 @@ function draw() { view = values(); page.update(view); people(); lock(); }
 view = values(); page = bind(document.body, () => view); page.update(view); page.on(); people(); lock();
 document.documentElement.hidden = false;
 new Slides(el.stage, el.blur);
-window.launcher.on('state', (next) => { const before = s.shader, inside = (x) => !!x.account && !x.signing; if (inside(next) && !inside(s) && !still()) { ui.guestLeaving = true; el.landAt = Date.now() + 560; later('guest', () => change({ guestLeaving: false }), 560); } if (next.skin !== s.skin) ui.noModel = false; if (!next.server.list.length) ui.people = false; s = next; watchShader(before); draw(); });
+window.launcher.on('state', (next) => { const before = s.shader, inside = (x) => !!x.account && !x.signing; if (inside(next) && !inside(s) && !still()) { ui.guestLeaving = true; el.landAt = Date.now() + 560; later('guest', () => change({ guestLeaving: false }), 560); } if (next.skin !== s.skin) ui.noModel = false; if (!next.server.list.length) ui.people = false; s = next; if (!s.signing && ui.pop === 'browser') closePop(); watchShader(before); draw(); });
 window.launcher.on('popup', openPop);
 s = await window.launcher.do('state'); draw();
 run('ready');

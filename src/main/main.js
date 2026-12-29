@@ -1,10 +1,10 @@
-import { BrowserWindow, app, clipboard, dialog, ipcMain, nativeImage, net, safeStorage, session as sessions, shell } from 'electron';
+import { BrowserWindow, app, clipboard, dialog, ipcMain, nativeImage, net, safeStorage, shell } from 'electron';
 import { spawn } from 'node:child_process';
 import { chmod, cp, mkdir, rename, rm, rmdir } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as auth from './auth.js';
-import { endpoints, set } from './endpoints.js';
+import { endpoints } from './endpoints.js';
 import { BadSkin, cutFace, faces } from './faces.js';
 import * as game from './game.js';
 import { install, isEmpty, readPlan, repair } from './install.js';
@@ -15,10 +15,7 @@ import { getShader, updateShaders, useShader } from './shaders.js';
 import { accounts, clean, memoryLimits, readJson, writeSafe } from './store.js';
 import { findLauncher, isRelease, versionIn } from './updates.js';
 
-// 테스트에서만 가짜 서버와 따로 만든 폴더를 써요. 설치된 런처에서는 무시해요.
-const test = !app.isPackaged && process.env.MCHDF_TEST ? JSON.parse(process.env.MCHDF_TEST) : null;
-app.setPath('userData', test?.userData ?? join(app.getPath('appData'), 'mchdf-launcher'));
-if (test) set(test.endpoints);
+app.setPath('userData', join(app.getPath('appData'), 'mchdf-launcher'));
 
 const file = (p) => fileURLToPath(new URL(p, import.meta.url));
 const data = (name) => join(app.getPath('userData'), name);
@@ -36,11 +33,11 @@ function push(change) {
 }
 const popup = (id) => send('popup', id);
 const save = () => { push({ settings }); return saving = saving.catch(() => {}).then(() => writeSafe(data('settings.json'), JSON.stringify(settings))); };
-const online = () => !!test || net.isOnline();
+const online = () => net.isOnline();
 
 // ── 로그인 ────────────────────────────────
 async function bytes(url) {
-  const res = await net.fetch(url.replace(/^http:/, test ? 'http:' : 'https:'), { signal: AbortSignal.timeout(10_000) });
+  const res = await net.fetch(url.replace('http://textures.minecraft.net/', 'https://textures.minecraft.net/'), { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new HttpError(res.status, url);
   return Buffer.from(await res.arrayBuffer());
 }
@@ -60,37 +57,26 @@ async function showAccount() {
 }
 async function remember(next) { session = next; if (next) await store.save(next); else await store.clear(); }
 
-function loginWindow(request) {
-  return new Promise((ok, no) => {
-    // 로그인 창의 쿠키는 남기지 않아서, 계정을 바꿀 때 이전 계정이 섞이지 않아요.
-    const w = login = new BrowserWindow({ parent: win, modal: true, width: 520, height: 680, title: '로그인', autoHideMenuBar: true, minimizable: false, maximizable: false, backgroundColor: '#FFFFFF', webPreferences: { session: sessions.fromPartition(`login-${Date.now()}`), sandbox: true, contextIsolation: true } });
-    let done = false;
-    const end = (f, v) => { if (done) return; done = true; login = null; f(v); setImmediate(() => { if (!w.isDestroyed()) w.destroy(); }); };
-    const look = (e, url) => { try { const code = auth.answer(url, request.state); if (code) { e.preventDefault(); end(ok, code); } } catch (x) { e.preventDefault(); end(no, x); } };
-    w.webContents.on('will-redirect', look); w.webContents.on('will-navigate', look);
-    w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-    w.webContents.on('did-fail-load', (_, code, text, url, main) => { if (main && code !== -3) end(no, new auth.AuthError('offline', text)); });
-    w.on('closed', () => end(no, new auth.AuthError('closed')));
-    w.loadURL(request.url).catch(() => {});
-  });
-}
+const openLogin = (url) => shell.openExternal(url).catch((e) => { throw new auth.AuthError('loginFail', e.message); });
 async function signIn() {
-  if (state.signing) { login?.focus(); return; }
-  const before = session;
+  // 이미 로그인하는 중이면 닫아 버린 브라우저 창을 다시 열어 줘요.
+  if (state.signing) { if (login?.url) openLogin(login.url).catch((e) => console.error('login:', e.message)); return; }
   if (!pack.microsoftClientId) return popup('notReady');
-  halt(); push({ signing: true });
+  halt(); push({ signing: true }); const me = login = new AbortController(), { signal } = me;
   try {
-    const request = auth.begin(pack.microsoftClientId), code = await loginWindow(request);
-    await remember(await auth.finish(pack.microsoftClientId, code, request.verifier));
-    push({ signing: false }); showAccount();
+    const answer = await auth.askBrowser(pack.microsoftClientId, { signal, open: async (url) => { await openLogin(url); me.url = url; popup('browser'); } }); me.url = null;
+    const next = await auth.finish(pack.microsoftClientId, answer); signal.throwIfAborted();
+    await remember(next); push({ signing: false }); showAccount();
+    if (win.isMinimized()) win.restore(); win.focus();
   } catch (e) {
-    console.error('login:', e.message); push({ signing: false });
-    // 계정을 바꾸다가 창을 닫으면 쓰던 계정을 그대로 둬요.
-    if (!(before && e.kind === 'closed')) popup(e.kind ?? 'loginFail');
-  }
+    push({ signing: false });
+    // 그만둔 것은 문제가 아니어서 알리지 않고, 쓰던 계정이 있으면 그대로 둬요.
+    if (!signal.aborted) { console.error('login:', e.message); popup(e.kind ?? 'loginFail'); }
+  } finally { login = null; }
   // 로그인하느라 멈춘 업데이트 확인을 이어서 해요.
   if (!checkedAt) update();
 }
+const stopSignIn = () => login?.abort(new Error('stopped'));
 async function signOut() { halt(); await remember(null); showAccount(); }
 
 // ── 서버 상태 ──────────────────────────────
@@ -153,7 +139,7 @@ async function update() {
   }
 }
 async function checkLauncher() {
-  if (!test && !(app.isPackaged && process.platform === 'win32')) return;
+  if (!app.isPackaged || !endpoints.release) return;
   await rm(data('update'), { recursive: true, force: true }).catch(() => {});
   try { release = await findLauncher(app.getVersion()); } catch (e) { return console.error('release:', e.message); }
   if (release) { push({ release: { version: release.version, p: 0 } }); popup('launcher'); }
@@ -264,7 +250,7 @@ async function moveFolder() {
 const actions = {
   // 화면이 팝업을 띄울 준비가 되면 한 번 불러요.
   ready: () => { if (!begun) { begun = true; checkLauncher(); update(); } },
-  state: () => state, signIn, signOut, play, check, moveFolder, updateLauncher,
+  state: () => state, signIn, stopSignIn, signOut, play, check, moveFolder, updateLauncher,
   look: async () => { await look(); return state.server.status; },
   setting: async (key, value) => { const next = clean({ ...settings, [key]: value }, limits, settings.dir); if (['memory', 'full', 'join', 'hide'].includes(key)) { settings = next; await save(); } },
   shader: chooseShader,
@@ -281,10 +267,9 @@ ipcMain.handle('do', (e, name, ...args) => {
 
 async function ready() {
   useFetch((url, options) => net.fetch(url, options));
-  if (test) safeStorage.setUsePlainTextEncryption(true);
   store = accounts(data('account.bin'), safeStorage);
   heads = await faces(data('faces.json'), { draw: drawFace });
-  settings = clean(await readJson(data('settings.json')), limits, test?.dir ?? join(app.getPath('appData'), '.mchdf'));
+  settings = clean(await readJson(data('settings.json')), limits, join(app.getPath('appData'), '.mchdf'));
   [pack, session] = await Promise.all([loadPack(data('pack.json')), store.load()]);
   const last = await readJson(data('server-version.json'));
   seen = last?.host === pack.server.host && last.pack === pack.minecraft && versionIn(last.version) ? last : { version: pack.minecraft };
