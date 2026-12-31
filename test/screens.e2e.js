@@ -14,7 +14,7 @@ try {
   await step('로그인하면 이름과 캐릭터가 나오고, 계정을 바꾸거나 로그아웃할 수 있다', async () => {
     await show({ account: { id: 'a', name: 'Player' }, skin: { id: 'a', skin, cape: null, slim: true } }); await page.locator('canvas.model[data-ready=true]').waitFor(); await shot('3-signed-in');
     await press('Player'); await press('계정 바꾸기'); await page.waitForTimeout(400); await press('Player'); await press('로그아웃'); await page.waitForTimeout(400); await only(['signIn'], ['signOut']);
-    await press('런처 정보'); await title('MCHDF 런처'); assert.deepEqual(await page.locator('.facts dt').allTextContents(), ['만든 곳', '라이선스', '함께 들어 있는 것'], '문의할 이메일이 없으면 그 칸은 없다'); await press('닫기'); await closed();
+    await press('런처 정보'); await title('MCHDF 런처'); assert.deepEqual(await page.locator('.facts dt').allTextContents(), ['만든 곳', '라이선스', '함께 들어 있는 것'], '문의할 이메일이 없으면 그 칸은 없다'); await show({ contact: `${'a'.repeat(90)}@server.example` }); assert.deepEqual(await page.locator('.facts dd').evaluateAll((all) => all.map((x) => x.scrollWidth <= x.clientWidth)), [true, true, true, true], '긴 이메일도 칸을 넘지 않는다'); await show({ contact: '' }); await press('닫기'); await closed();
   });
   await step('받는 동안 얼마나 받았는지, 멈추면 왜 멈췄는지 보여 준다', async () => {
     await show({ job: { update: false, stage: 'run', p: 42, group: '게임', got: 42e6, total: 100e6 } }); await see('설치 중'); await see('게임 받는 중 42 / 100MB'); await see('42%'); await shot('4-installing');
@@ -27,6 +27,11 @@ try {
   await step('셰이더를 받는 동안 진행 상황을 보여 준다', async () => {
     await press('셰이더'); await page.waitForTimeout(500); await page.locator('.pick', { hasText: 'BSL' }).click(); await show({ shader: { key: 'bsl', p: 30 } }); await title('셰이더를 받고 있어요'); await see('30%'); await shot('6-shader-loading');
     await show({ shader: null, settings: { memory: 8, full: false, join: true, hide: true, shader: 'bsl', dir: '/games/.mchdf' } }); await closed(); await page.locator('.pick[aria-pressed=true]', { hasText: 'BSL' }).waitFor(); await press('셰이더 닫기'); await only(['shader', 'bsl']);
+  });
+  await step('런처 정보를 읽는 동안에는 셰이더를 받고 있다는 팝업이 기다린다', async () => {
+    const load = async () => { await show({ shader: { key: 'bsl', p: 30 } }); await press('런처 정보'); await page.waitForTimeout(1300); await title('MCHDF 런처'); };
+    await load(); await press('닫기'); await title('셰이더를 받고 있어요'); await show({ shader: null }); await closed();
+    await page.waitForTimeout(500); await load(); await show({ shader: null }); await press('닫기'); await closed(); await page.waitForTimeout(700); await closed(); await only();
   });
   await step('파일 검사 결과를 알려 준다', async () => {
     await press('설정'); await page.waitForTimeout(500); await press('검사하기'); await only(['check']); await show({ check: { stage: 'run' } }); await see('파일을 하나씩 확인하고 있어요');

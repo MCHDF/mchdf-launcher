@@ -7,7 +7,7 @@ const SERVER = { open: ['', '#6FCF5B'], wait: ['서버 확인 중', '#FFD24A'], 
 const SHADERS = { off: '끔', sildurs: "Sildur's", bsl: 'BSL', complementary: 'Complementary', rethinking: 'Rethinking Voxels' };
 
 // 저절로 뜨는 안내 팝업
-const WAITS = ['launcher', 'missing', 'notYet'], waiting = [];
+const WAITS = ['launcher', 'missing', 'notYet', 'loading'], waiting = [];
 const MODS = { 'fabric-api': 'Fabric API', iris: 'Iris(셰이더)', sodium: 'Sodium', lithium: 'Lithium', 'ferrite-core': 'FerriteCore', immediatelyfast: 'ImmediatelyFast', 'dynamic-fps': 'Dynamic FPS', jei: 'JEI', appleskin: 'AppleSkin', 'chat-heads': 'Chat Heads' };
 
 let s = await window.launcher.do('state'), view = {}, page;
@@ -79,7 +79,7 @@ function closePop() {
   if (!ui.pop) return;
   change({ pop: null, asking: false });
   const back = el.from; el.from = null;
-  if (waiting.length) later('next', () => { if (!ui.pop) openPop(waiting.shift()); }, 400);
+  if (waiting.length) later('next', () => { if (!ui.pop && waiting.length) openPop(waiting.shift()); }, 400);
   setTimeout(() => { if (back?.isConnected) back.focus({ preventScroll: true, focusVisible: false }); }, 60);
 }
 // 팝업이 떠 있는 동안 뒤쪽 버튼은 눌리지도, Tab으로 옮겨 가지도 않게 해요. 창 버튼은 그대로 쓸 수 있어요.
@@ -115,7 +115,7 @@ function leaveThen(name) {
 function pick(key) { if (key === s.settings.shader) return; ui.want = key; run('shader', key); }
 function watchShader(before) {
   if (s.shader && !before) later('shader', () => { if (s.shader) openPop('loading'); }, 1000);
-  if (!s.shader && before) { clearTimeout(timers.shader); if (ui.pop === 'loading') closePop(); }
+  if (!s.shader && before) { clearTimeout(timers.shader); if (waiting.includes('loading')) waiting.splice(waiting.indexOf('loading'), 1); if (ui.pop === 'loading') closePop(); }
 }
 
 const actions = {
@@ -131,6 +131,8 @@ const actions = {
   openFolder: () => run('openFolder'), moveFolder: () => { if (view.working !== 'true') run('moveFolder'); }, check: () => { if (view.checkOff !== 'true') run('check'); },
   minimize: () => run('minimize'), quit: () => run('close'), buy: () => run('buy'), terms: () => run('terms'), privacy: () => run('privacy'), contact: () => run('contact'), license: () => run('license'), notices: () => run('notices'), source: () => run('source'), about: () => openPop('about'),
   popClose: () => { if (ui.pop === 'launcherLoad') return; if (ui.pop === 'loading') run('stopShader'); if (ui.pop === 'browser') run('stopSignIn'); closePop(); }, popKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); actions.popClose(); } },
+  // 바깥을 눌러도 포커스는 팝업에 남아서 Esc로 닫을 수 있어요. 런처 정보는 바깥을 누르면 바로 닫혀요.
+  popOut: (e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); if (ui.pop === 'about') closePop(); },
   popLogin: () => { closePop(); run('signIn'); }, popRestart: () => { closePop(); run('play'); }, popPlay: () => { closePop(); run('play', { alone: true }); }, popReget: () => { closePop(); run('shader', ui.want); },
   popUpdate: () => { openPop('launcherLoad'); run('updateLauncher'); },
   popCheck: () => { el.from = null; closePop(); go('settings'); run('check'); },

@@ -37,7 +37,7 @@ try {
     for (const from of [null, '설정', '셰이더']) {
       if (from) { await w.press(from); await page.waitForTimeout(500); if (from === '셰이더') await w.shot('7-shader'); }
       await w.press('런처 정보'); await w.title('MCHDF 런처'); await w.see(`버전 ${version}`); await w.see('비공식 런처예요');
-      assert.deepEqual(await page.locator('.pop .legal p').allTextContents(), ['공식 MINECRAFT 제품이 아닙니다. MOJANG 또는 MICROSOFT에 의해 승인되지 않았거나 관련되지 않았습니다.', 'NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.']);
+      assert.deepEqual(await page.locator('.pop .legal p').filter({ visible: true }).allTextContents(), ['공식 MINECRAFT 제품이 아닙니다. MOJANG 또는 MICROSOFT에 의해 승인되지 않았거나 관련되지 않았습니다.', 'NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.']);
       if (!from) { const fits = await page.locator('.box').evaluate((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && [...x.querySelectorAll('.pbtn')].every((i) => i.scrollWidth <= i.clientWidth); }); assert.ok(fits, '팝업이 창 안에 다 들어온다'); await page.waitForFunction(() => document.querySelector('.who-made img').naturalWidth > 0); await w.shot('8-about'); }
       await page.locator('.box:focus').waitFor(); await page.keyboard.press('Escape'); await w.closed(); await page.locator('.help:focus').waitFor(); if (from) { await w.press(`${from} 닫기`); await page.waitForTimeout(400); }
     }
@@ -45,12 +45,14 @@ try {
   await step('런처 정보에서 문의, 라이선스, 약관, 개인정보 처리 방침, 소스 코드를 연다', async () => {
     const repo = 'https://github.com/MCHDF/mchdf-launcher', links = { 'help@server.example': 'mailto:help@server.example', 'Apache License 2.0': `${repo}/blob/main/LICENSE`, '이용 약관': `${repo}/blob/main/TERMS.md`, '개인정보 처리 방침': `${repo}/blob/main/PRIVACY.md`, '오픈소스 고지': `${repo}/blob/main/THIRD-PARTY-NOTICES.md`, '소스 코드': repo };
     await w.press('런처 정보'); await w.title('MCHDF 런처'); for (const name of Object.keys(links)) await w.press(name); assert.deepEqual(await opened(), Object.values(links)); await w.press('닫기'); await w.closed();
+    await w.press('런처 정보'); await w.title('MCHDF 런처'); await w.page.locator('.box').click({ position: { x: 400, y: 20 } }); await w.title('MCHDF 런처'); await w.page.mouse.click(100, 360); await w.closed(); await w.page.locator('.help:focus').waitFor();
   });
   await step('설정에서 런처 버전을 보고 설정을 바꾼다', async () => {
     await w.press('설정'); await w.page.waitForTimeout(500); await w.see(`런처 ${version}`); await w.shot('8-settings');
     await w.page.getByRole('group', { name: '게임 화면' }).getByRole('button', { name: '전체 화면' }).click(); await w.page.keyboard.press('Escape');
   });
   await step('앱을 등록하기 전에는 로그인할 수 없다고 알린다', async () => { await w.press('로그인'); await w.title('아직 로그인할 수 없어요'); await w.shot('2-not-ready'); await w.press('확인'); await w.closed(); });
+  await step('다른 팝업은 바깥을 눌러도 닫히지 않고, Esc를 누르면 닫힌다', async () => { await w.press('로그인'); await w.title('아직 로그인할 수 없어요'); await w.page.locator('.box:focus').waitFor(); await w.page.mouse.click(100, 360); await w.page.waitForTimeout(400); await w.title('아직 로그인할 수 없어요'); await w.page.keyboard.press('Escape'); await w.closed(); });
 
   await pack(); await reopen();
   await step('로그인은 Microsoft의 진짜 로그인 페이지를 브라우저로 연다', async () => {
