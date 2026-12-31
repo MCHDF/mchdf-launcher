@@ -2,18 +2,18 @@
 
 > NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
 
-MCHDF 런처의 소스 코드는 [MIT 라이선스](LICENSE)로 공개해요. 아래에 적은 것은 만든 사람이 따로 있고, 각자의 라이선스를 따라요. 이 파일은 저장소와 설치 파일에 함께 들어 있어요.
+MCHDF 런처의 소스 코드는 [Apache License 2.0](LICENSE)으로 공개해요. 아래에 적은 것은 만든 사람이 따로 있고, 각자의 라이선스를 따라요. 이 파일은 저장소와 설치 파일에 함께 들어 있어요.
 
-The source code of MCHDF Launcher is released under the [MIT License](LICENSE). The items below were made by other people and keep their own licenses. This file is included in both the repository and the installer.
+The source code of MCHDF Launcher is released under the [Apache License 2.0](LICENSE). The items below were made by other people and keep their own licenses. This file is included in both the repository and the installer.
 
-## MIT 라이선스에 들어가지 않는 것 / Not covered by the MIT License
+## Apache License 2.0에 들어가지 않는 것 / Not covered by the Apache License 2.0
 
-다음은 MIT 라이선스로 쓰도록 허락한 것이 아니에요.
+다음은 Apache License 2.0으로 쓰도록 허락한 것이 아니에요.
 
 - **마인크래프트 화면 사진** (`src/ui/assets/photos`, `src/ui/assets/shaders`): MCHDF가 찍은 게임 화면이에요. 사진에 나오는 마인크래프트의 내용은 Mojang의 것이에요.
 - **MCHDF라는 이름과 아이콘** (`build/icon.png`)
 
-The MIT License does not cover the following.
+The Apache License 2.0 does not cover the following.
 
 - **Minecraft pictures** (`src/ui/assets/photos`, `src/ui/assets/shaders`): screenshots taken by MCHDF. The Minecraft content they show belongs to Mojang.
 - **The MCHDF name and icon** (`build/icon.png`)

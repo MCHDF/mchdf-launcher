@@ -1,6 +1,6 @@
 # 이용 약관
 
-[English version](#terms-of-use) · 2026년 12월 31일, 런처 1.3.0부터 적용
+[English version](#terms-of-use) · 2026년 12월 31일, 런처 1.3.1부터 적용
 
 > **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 > 공식 MINECRAFT 제품이 아닙니다. MOJANG 또는 MICROSOFT에 의해 승인되지 않았거나 관련되지 않았습니다.
@@ -31,8 +31,8 @@ MCHDF 런처는 마인크래프트 서버 `play.mchdf.moe`를 운영하는 MCHDF
 ## 5. 게임, 모드, 셰이더와 소스 코드
 
 - 런처에는 마인크래프트 게임 파일이 들어 있지 않아요. 게임과 Java는 Mojang에서, Fabric은 Fabric에서, 모드와 셰이더는 Modrinth에서 바로 받아요. 모두 만든 사람의 것이고, 저마다의 라이선스를 따라요.
-- 런처의 소스 코드는 [MIT 라이선스](LICENSE)를 따라요. 마인크래프트에 속한 것과 게임 화면을 찍은 사진에는 이 라이선스가 적용되지 않아요. 함께 들어 있는 글꼴과 라이브러리는 각자의 라이선스를 따라요.
-- 이 약관은 MCHDF가 배포하는 런처를 쓸 때 적용돼요. 소스 코드를 가져다 쓰는 조건은 MIT 라이선스를 따르고, 여기에는 MCHDF의 이름과 Microsoft 앱 ID를 쓸 권리가 들어 있지 않아요. 가져다 쓸 때도 Minecraft EULA와 이용 가이드라인은 그대로 적용돼요.
+- 런처의 소스 코드는 [Apache License 2.0](LICENSE)을 따라요. 마인크래프트에 속한 것과 게임 화면을 찍은 사진에는 이 라이선스가 적용되지 않아요. 함께 들어 있는 글꼴과 라이브러리는 각자의 라이선스를 따라요.
+- 이 약관은 MCHDF가 배포하는 런처를 쓸 때 적용돼요. 소스 코드를 가져다 쓰는 조건은 Apache License 2.0을 따르고, 여기에는 MCHDF의 이름과 Microsoft 앱 ID를 쓸 권리가 들어 있지 않아요. 가져다 쓸 때도 Minecraft EULA와 이용 가이드라인은 그대로 적용돼요.
 
 ## 6. 보증과 책임의 한계
 
@@ -57,7 +57,7 @@ MCHDF, 이메일 [admin@mchdf.moe](mailto:admin@mchdf.moe)
 
 # Terms of Use
 
-[한국어](#이용-약관) · Effective 31 December 2026, from launcher version 1.3.0
+[한국어](#이용-약관) · Effective 31 December 2026, from launcher version 1.3.1
 
 > **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 
@@ -87,8 +87,8 @@ The launcher is free. It does not sell capes, accounts or game items, and it has
 ## 5. Game files, mods, shaders and source code
 
 - The launcher does not contain any Minecraft game files. It downloads the game and Java directly from Mojang, Fabric from Fabric, and mods and shaders from Modrinth. They belong to their makers and are covered by their own licences.
-- The launcher's source code is under the [MIT licence](LICENSE). That licence does not cover Minecraft material or screenshots of the game. The bundled fonts and libraries are covered by their own licences.
-- These terms cover the launcher that MCHDF distributes. Reuse of the source code is covered by the MIT licence, which does not include any right to use MCHDF's name or its Microsoft application ID. The Minecraft EULA and the Minecraft Usage Guidelines still apply to anyone who reuses it.
+- The launcher's source code is under the [Apache License 2.0](LICENSE). That licence does not cover Minecraft material or screenshots of the game. The bundled fonts and libraries are covered by their own licences.
+- These terms cover the launcher that MCHDF distributes. Reuse of the source code is covered by the Apache License 2.0, which does not include any right to use MCHDF's name or its Microsoft application ID. The Minecraft EULA and the Minecraft Usage Guidelines still apply to anyone who reuses it.
 
 ## 6. No warranty, limited liability
 

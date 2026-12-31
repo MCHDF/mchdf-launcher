@@ -5,7 +5,7 @@
   "description": "MCHDF 서버용 비공식 마인크래프트 런처. Mojang, Microsoft와 관계없어요",
   "homepage": "https://github.com/MCHDF/mchdf-launcher#readme",
   "author": "MCHDF",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "main": "src/main/main.js",
@@ -60,6 +60,7 @@
     ],
     "extraFiles": [
       "LICENSE",
+      "NOTICE",
       "THIRD-PARTY-NOTICES.md"
     ],
     "win": {

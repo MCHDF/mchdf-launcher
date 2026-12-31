@@ -99,9 +99,9 @@ Tokens are encrypted for the current Windows user (DPAPI) and stay on the player
 - [Privacy statement](PRIVACY.md)
 - [Changelog](CHANGELOG.md)
 - [Reporting security problems](SECURITY.md)
-- [License](LICENSE) (MIT, source code only) and [third-party notices](THIRD-PARTY-NOTICES.md)
+- [License](LICENSE) (Apache License 2.0, source code only), [notice](NOTICE) and [third-party notices](THIRD-PARTY-NOTICES.md)
 
-The pictures in `src/ui/assets/photos`, `src/ui/assets/shaders` and `docs` show Minecraft and are not covered by the MIT License. Anyone who reuses the code must still follow the [Minecraft EULA](https://www.minecraft.net/en-us/eula) and the [Minecraft Usage Guidelines](https://www.minecraft.net/en-us/usage-guidelines).
+The pictures in `src/ui/assets/photos`, `src/ui/assets/shaders` and `docs` show Minecraft and are not covered by the Apache License. The license also gives no right to use the MCHDF name or icon. Anyone who reuses the code must still follow the [Minecraft EULA](https://www.minecraft.net/en-us/eula) and the [Minecraft Usage Guidelines](https://www.minecraft.net/en-us/usage-guidelines).
 
 ## pack.json
 
@@ -166,6 +166,6 @@ npm start
 
 ## 라이선스
 
-코드는 [MIT 라이선스](LICENSE)로 공개해요. `src/ui/assets/photos`, `src/ui/assets/shaders`, `docs`의 사진에는 마인크래프트 화면이 들어 있어서 MIT 라이선스가 적용되지 않아요. 이 코드를 가져다 쓸 때도 [Minecraft EULA](https://www.minecraft.net/ko-kr/eula)와 [Minecraft 이용 가이드라인](https://www.minecraft.net/ko-kr/usage-guidelines)은 지켜야 해요.
+코드는 [Apache License 2.0](LICENSE)으로 공개해요. `src/ui/assets/photos`, `src/ui/assets/shaders`, `docs`의 사진에는 마인크래프트 화면이 들어 있어서 이 라이선스가 적용되지 않아요. MCHDF의 이름과 아이콘을 쓸 권리도 들어 있지 않아요. 이 코드를 가져다 쓸 때도 [Minecraft EULA](https://www.minecraft.net/ko-kr/eula)와 [Minecraft 이용 가이드라인](https://www.minecraft.net/ko-kr/usage-guidelines)은 지켜야 해요.
 
 함께 들어 있는 글꼴(Galmuri, Gothic A1)과 skinview3d, Electron의 라이선스는 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)에 있어요. 게임, Java, 모드, 셰이더 파일은 이 저장소에 없고, Mojang, Fabric, Modrinth의 공식 주소에서 받아요.
