@@ -20,7 +20,7 @@ MCHDF 런처는 마인크래프트 서버 `play.mchdf.moe`를 운영하는 MCHDF
 ## 3. 하면 안 되는 것
 
 - 법을 어기거나 다른 사람에게 피해를 주는 데 쓰기
-- 다른 사람의 계정으로 허락 없이 로그인하거나 계정 정보를 빼내기
+- 다른 사람의 계정으로 로그인하거나, 다른 사람의 계정 정보를 빼내려고 하기
 - Mojang, Microsoft를 비롯해 런처가 접속하는 서비스를 방해하거나, 그 서비스가 정한 제한을 피하기
 - 런처가 Mojang이나 Microsoft의 공식 제품이거나 승인을 받은 것처럼 알리기
 
@@ -32,13 +32,13 @@ MCHDF 런처는 마인크래프트 서버 `play.mchdf.moe`를 운영하는 MCHDF
 
 - 런처에는 마인크래프트 게임 파일이 들어 있지 않아요. 게임과 Java는 Mojang에서, Fabric은 Fabric에서, 모드와 셰이더는 Modrinth에서 바로 받아요. 모두 만든 사람의 것이고, 저마다의 라이선스를 따라요.
 - 런처의 소스 코드는 [Apache License 2.0](LICENSE)을 따라요. 마인크래프트에 속한 것과 게임 화면을 찍은 사진에는 이 라이선스가 적용되지 않아요. 함께 들어 있는 글꼴과 라이브러리는 각자의 라이선스를 따라요.
-- 이 약관은 MCHDF가 배포하는 런처를 쓸 때 적용돼요. 소스 코드를 가져다 쓰는 조건은 Apache License 2.0을 따르고, 여기에는 MCHDF의 이름과 Microsoft 앱 ID를 쓸 권리가 들어 있지 않아요. 가져다 쓸 때도 Minecraft EULA와 이용 가이드라인은 그대로 적용돼요.
+- 이 약관은 MCHDF가 배포하는 런처를 쓸 때 적용돼요. 소스 코드를 가져다 쓰는 조건은 Apache License 2.0을 따르고, 여기에는 MCHDF의 이름과 아이콘, Microsoft 앱 ID를 쓸 권리가 들어 있지 않아요. 가져다 쓸 때도 Minecraft EULA와 이용 가이드라인은 그대로 적용돼요.
 
 ## 6. 보증과 책임의 한계
 
 - 런처는 있는 그대로 제공해요. 끊기거나 오류가 나지 않는다거나, 특정한 목적에 맞는다고 보증하지 않아요. Mojang, Microsoft 같은 다른 곳의 서비스가 바뀌거나 멈추면 로그인이나 게임이 되지 않을 수 있어요.
 - 법이 허용하는 범위에서, MCHDF는 런처를 쓰거나 쓰지 못해서 생긴 손해를 책임지지 않아요.
-- **Microsoft와 Mojang, 그 계열사와 공급자는 이 런처에 대해 어떤 보증도 하지 않고, 이 런처 때문에 생긴 어떤 손해도 책임지지 않아요.** MCHDF는 Microsoft와 Mojang을 대신해서도 이 사실을 분명히 밝혀요.
+- **법이 허용하는 가장 넓은 범위에서, MCHDF는 Microsoft Corporation과 Mojang AB, 그 계열사와 라이선스 제공자, 공급자를 대신해 분명히 밝혀요. 이들은 이 런처에 대해 어떤 명시적인 보증도, 상품성, 특정 목적에의 적합성, 숙련된 노력, 비침해성을 비롯한 어떤 묵시적인 보증도 하지 않아요. 이 런처나 이 런처를 쓰는 것 때문에 생긴 어떤 손해도 책임지지 않아요.**
 - 법으로 없앨 수 없는 책임과, 소비자로서 법에 따라 갖는 권리는 이 약관이 있어도 그대로예요.
 
 ## 7. 개인정보
@@ -76,7 +76,7 @@ MCHDF, which runs the Minecraft server `play.mchdf.moe`, makes and publishes MCH
 ## 3. What you may not do
 
 - Use the launcher to break the law or to harm other people.
-- Sign in with someone else's account without permission, or try to obtain account information.
+- Sign in with someone else's account, or try to obtain someone else's account information.
 - Disrupt Mojang, Microsoft or any other service that the launcher connects to, or get around the limits that those services set.
 - Present the launcher as an official product of Mojang or Microsoft, or as approved by them.
 
@@ -88,7 +88,7 @@ The launcher is free. It does not sell capes, accounts or game items, and it has
 
 - The launcher does not contain any Minecraft game files. It downloads the game and Java directly from Mojang, Fabric from Fabric, and mods and shaders from Modrinth. They belong to their makers and are covered by their own licences.
 - The launcher's source code is under the [Apache License 2.0](LICENSE). That licence does not cover Minecraft material or screenshots of the game. The bundled fonts and libraries are covered by their own licences.
-- These terms cover the launcher that MCHDF distributes. Reuse of the source code is covered by the Apache License 2.0, which does not include any right to use MCHDF's name or its Microsoft application ID. The Minecraft EULA and the Minecraft Usage Guidelines still apply to anyone who reuses it.
+- These terms cover the launcher that MCHDF distributes. Reuse of the source code is covered by the Apache License 2.0, which does not include any right to use MCHDF's name, its icon or its Microsoft application ID. The Minecraft EULA and the Minecraft Usage Guidelines still apply to anyone who reuses it.
 
 ## 6. No warranty, limited liability
 

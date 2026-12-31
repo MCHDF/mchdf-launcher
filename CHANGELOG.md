@@ -9,17 +9,21 @@ What changed in each version. Dates are in Korean time (UTC+9). The English list
 ## 1.3.1 (2026-12-31)
 
 - 왼쪽 아래에 물음표 버튼을 넣었어요. 누르면 런처 소개, 만든 곳과 문의 이메일, 라이선스, 공식 제품이 아니라는 안내가 나와요. 이용 약관, 개인정보 처리 방침, 오픈소스 고지, 소스 코드도 여기서 열 수 있어요.
-- 공식 제품이 아니라는 안내를 모든 화면 아래에 두지 않고 이 팝업으로 옮겼어요. 로그인할 때 나오는 안내에는 그대로 있어요. 설정 아래에는 런처 버전만 남겼어요.
+- 공식 제품이 아니라는 안내를 모든 화면 아래에 두지 않고 이 팝업으로 옮겼어요. 로그인할 때 나오는 안내에도 공식 제품이 아니라는 말은 그대로 있어요. 설정 아래에는 런처 버전만 남겼어요.
 - 아이콘을 M자 모양의 고양이 도트 그림으로 바꿨어요. 프로그램, 바로가기, 작업 표시줄, 설치 파일, 런처 정보 팝업에 모두 이 아이콘이 나와요.
 - 팝업의 바깥을 누른 다음에는 Esc로 닫히지 않던 문제를 고쳤어요.
+- 런처가 쓰지 않는 맞춤법 사전을 브라우저 엔진이 Google에서 받지 않게 했어요. 1.3.0까지는 런처를 처음 켤 때 받을 수 있었어요.
+- 개인정보 처리 방침에 빠져 있던, 설치 파일을 받는 서버(`release-assets.githubusercontent.com`)를 적고, 이용 약관의 문장 몇 개를 더 분명하게 고쳤어요.
 - 소스 코드의 라이선스를 MIT에서 Apache License 2.0으로 바꾸고, 이용 약관도 여기에 맞췄어요. 1.3.0으로 공개한 코드에는 MIT 라이선스가 그대로 적용돼요.
 
 **English**
 
 - Added a question mark button at the bottom left. It opens a popup with a description of the launcher, the publisher and contact email, the license and the notice that this is not an official product. The terms of use, privacy statement, third-party notices and source code can be opened from there.
-- The notice moved from the bottom of every screen to this popup. It is still part of the message shown at sign-in. The bottom of the settings screen now shows only the launcher version.
+- The notice moved from the bottom of every screen to this popup. The message shown at sign-in still says that this is not an official product. The bottom of the settings screen now shows only the launcher version.
 - New icon: a pixel-art cat in the shape of the letter M. The program, shortcuts, taskbar, installer and popup all show it.
 - Fixed a bug where Esc did not close a popup after a click outside it.
+- The browser engine inside the launcher no longer downloads a spelling dictionary, which the launcher never used, from Google. Up to 1.3.0 this could happen the first time the launcher was started.
+- The privacy statement now lists a server that was missing from it (`release-assets.githubusercontent.com`, where the installer is downloaded from), and a few sentences in the terms of use are clearer.
 - The license of the source code changed from MIT to the Apache License 2.0, and the terms of use were updated to match. The code published as 1.3.0 stays available under MIT.
 
 ## 1.3.0 (2026-12-31)

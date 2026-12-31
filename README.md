@@ -71,7 +71,7 @@ Screenshots: [home screen before sign-in](docs/home.jpg), [popup behind the ques
 - Microsoft returns the code to a temporary `http://localhost` listener bound to 127.0.0.1. The launcher then signs in to Xbox Live, XSTS and Minecraft services.
 - It checks `/entitlements/license` and `/minecraft/profile`. If Java Edition ownership or the profile is missing or cannot be checked, sign-in fails.
 - Until ownership is verified, the launcher downloads no game files and does not build a command to start the game.
-- A verified session is reused only until its Minecraft token expires. After that, the whole check runs again before the game can start.
+- The game starts only with a verified session whose Minecraft token is still valid. Once the token has expired, the whole check runs again before the game can start.
 - There is no offline mode, local-username profile, demo mode or alternative authentication service, and no test or developer switch that skips the check. The service addresses are constants that cannot be changed while the launcher runs.
 - It uses only its own Entra application ID and identifies itself as `MCHDF/mchdf-launcher/<version>` in its API requests.
 
@@ -80,7 +80,7 @@ The code is in [`auth.js`](src/main/auth.js), [`game.js`](src/main/game.js), [`m
 ### Automated tests
 
 - No automated test signs in, downloads Minecraft or starts it. The test code is not part of the installer.
-- One test runs the unmodified launcher signed out and confirms that it cannot download or start the game.
+- One test runs the unmodified launcher signed out and confirms that it cannot download or start the game, and that it contacts no web server that is missing from the [privacy statement](PRIVACY.md#mchdf-launcher-privacy-statement).
 - Another draws the signed-in screens from sample values, without loading the sign-in, install or launch code.
 - The unit tests call single functions with canned answers, for example to confirm that an account without Java Edition is refused.
 - A separate check downloads the listed mods, shader packs and Fabric files to confirm that they are intact. From Mojang it reads only public version and file lists, not game files.
@@ -153,7 +153,7 @@ npm start
 자동 테스트는 로그인하지 않고, 마인크래프트를 받거나 켜지도 않아요. 그래서 로그인부터 게임이 켜질 때까지는, 승인이 난 뒤에 게임을 가진 계정으로 직접 확인해야 해요.
 
 - `npm test`: 함수를 하나씩, 미리 정해 둔 답으로 확인해요.
-- `npm run test:app`: 고치지 않은 런처를 로그인하지 않은 상태로 띄워서, 게임을 받거나 켤 수 없는지 확인해요.
+- `npm run test:app`: 고치지 않은 런처를 로그인하지 않은 상태로 띄워서, 게임을 받거나 켤 수 없는지, [개인정보 처리 방침](PRIVACY.md)에 적지 않은 웹 서버에 연결하지 않는지 확인해요.
 - `npm run test:screens`: 로그인한 다음의 화면을 예시 값으로 그려 봐요. 로그인, 설치, 실행 코드는 읽지 않아요.
 - `npm run check:mods`: 모드, 셰이더, Fabric 파일을 실제로 받아 온전한지 확인해요. Mojang에서는 공개된 버전 목록과 파일 목록만 읽고, 게임 파일은 받지 않아요.
 - `npm run dist`: 윈도우 설치 파일을 만들어요.

@@ -1,4 +1,4 @@
-import { BrowserWindow, app, clipboard, dialog, ipcMain, nativeImage, net, safeStorage, shell } from 'electron';
+import { BrowserWindow, app, clipboard, dialog, ipcMain, nativeImage, net, safeStorage, session as browserSession, shell } from 'electron';
 import { spawn } from 'node:child_process';
 import { cp, mkdir, rename, rm, rmdir } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -272,6 +272,8 @@ ipcMain.handle('do', (e, name, ...args) => {
 });
 
 async function ready() {
+  // 글을 쓰는 칸이 없어서 맞춤법 사전이 필요 없어요. 브라우저 엔진이 Google에서 받지 않게 해요.
+  browserSession.defaultSession.setSpellCheckerLanguages([]);
   useFetch(visit);
   store = accounts(data('account.bin'), safeStorage);
   heads = await faces(data('faces.json'), { draw: drawFace });

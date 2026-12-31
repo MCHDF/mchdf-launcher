@@ -13,7 +13,8 @@ const [mine, { version }] = await Promise.all(['pack.json', 'package.json'].map(
 // 런처가 마지막으로 받아 둔 pack.json. 서버 주소만 이 컴퓨터로 바꿔서, 진짜 서버에는 묻지 않아요.
 const pack = (more) => writeFile(join(data, 'pack.json'), JSON.stringify({ ...mine, contact: 'help@server.example', ...more, revision: mine.revision + 100_000, server: { name: 'MCHDF', host: '127.0.0.1', port } }));
 // 어떤 주소도 찾지 못하게 해서, 테스트하는 동안에는 인터넷에 나가지 않아요. 브라우저를 여는 대신 주소를 적어 둬요.
-const open = async () => { w = await openWindow(['.', '--host-resolver-rules=MAP * ~NOTFOUND'], { XDG_CONFIG_HOME: root }); await w.app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (url) => { globalThis.opened.push(url); }; }); };
+let runs = 0;
+const open = async () => { w = await openWindow(['.', '--host-resolver-rules=MAP * ~NOTFOUND', `--log-net-log=${join(root, `net-${runs++}.json`)}`], { XDG_CONFIG_HOME: root }); await w.app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (url) => { globalThis.opened.push(url); }; }); };
 const reopen = async () => { await w.app.close(); await open(); };
 const opened = () => w.app.evaluate(() => globalThis.opened), state = () => w.page.evaluate(() => window.launcher.do('state')), there = (p) => access(p).then(() => true, () => false);
 const signedOut = async () => { const s = await state(); assert.deepEqual([s.account, s.job], [null, null]); assert.ok(!(await there(join(data, 'account.bin')))); };
@@ -77,6 +78,11 @@ try {
   });
   await step('인터넷이 안 되면 셰이더를 받지 못했다고 알린다', async () => { await w.press('셰이더'); await w.page.waitForTimeout(500); await w.page.locator('.pick', { hasText: 'BSL' }).click(); await w.title('셰이더를 받지 못했어요'); await w.press('닫기'); await w.closed(); await w.page.locator('.pick[aria-pressed=true]', { hasText: '끔' }).waitFor(); await w.press('셰이더 닫기'); });
   await step('서버가 닫히면 알려 준다', async () => { await server.close(); await w.press('접속 인원 새로고침'); await w.see('서버 닫힘'); });
+  await step('지금까지 연결하려고 한 웹 서버는 모두 개인정보 처리 방침에 적혀 있다', async () => {
+    await w.app.close(); const logs = await Promise.all(Array.from({ length: runs }, (_, n) => readFile(join(root, `net-${n}.json`), 'utf8'))), hosts = [...new Set(logs.flatMap((log) => [...log.matchAll(/"url":"https?:\/\/([^/":]+)/g)].map(([, host]) => host)))].sort();
+    for (const host of ['raw.githubusercontent.com', 'login.microsoftonline.com', 'api.modrinth.com']) assert.ok(hosts.includes(host), `${host}에 연결하려고 한 기록이 있다`);
+    const policy = await readFile(new URL('../PRIVACY.md', import.meta.url), 'utf8'); assert.deepEqual(hosts.filter((host) => !policy.includes(`\`${host}\``)), []);
+  });
   console.log('모두 통과');
 } catch (e) { await failed(w, e); }
 finally { await w?.app.close().catch(() => {}); server.close(); await rm(root, { recursive: true, force: true }); }

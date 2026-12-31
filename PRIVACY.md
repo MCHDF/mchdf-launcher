@@ -5,7 +5,7 @@
 > **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 > 공식 MINECRAFT 제품이 아닙니다. MOJANG 또는 MICROSOFT에 의해 승인되지 않았거나 관련되지 않았습니다.
 
-MCHDF 런처는 마인크래프트 서버 `play.mchdf.moe`를 운영하는 MCHDF가 만들고 배포해요. 이 문서는 2026년 12월 31일에 썼고, 런처 1.3.0부터 적용돼요. 궁금한 점은 [admin@mchdf.moe](mailto:admin@mchdf.moe)로 물어봐 주세요.
+MCHDF 런처는 마인크래프트 서버 `play.mchdf.moe`를 운영하는 MCHDF가 만들고 배포해요. 이 문서는 2026년 12월 31일에 썼고, 런처 1.3.1부터 적용돼요. 궁금한 점은 [admin@mchdf.moe](mailto:admin@mchdf.moe)로 물어봐 주세요.
 
 - 런처가 저장하는 정보는 모두 이 컴퓨터에만 있고, 계정 정보를 MCHDF에게 보내지 않아요.
 - 로그인은 브라우저의 Microsoft 페이지에서 해서, 런처는 비밀번호를 볼 수 없어요.
@@ -60,7 +60,7 @@ Microsoft에 요청하는 권한은 Xbox 로그인(`XboxLive.signin`)과 로그�
 | `meta.fabricmc.net`, `maven.fabricmc.net` | 같은 때, Fabric을 받으려고 | 게임 버전, 받을 파일의 주소 |
 | `api.modrinth.com`, `cdn.modrinth.com` | 모드와 셰이더를 받거나 새 버전을 찾을 때 | 모드와 셰이더의 이름, 게임 버전 |
 | `raw.githubusercontent.com`, `api.github.com` | 런처를 켤 때, 서버 설정과 새 런처가 있는지 확인하려고 | 받을 파일의 주소 |
-| `github.com` | 런처 업데이트를 눌렀을 때, 설치 파일을 받으려고 | 받을 파일의 주소 |
+| `github.com`, `release-assets.githubusercontent.com` | 런처 업데이트를 눌렀을 때, 설치 파일을 받으려고 | 받을 파일의 주소 |
 | `play.mchdf.moe` (MCHDF 게임 서버) | 런처를 켤 때와 그 뒤 30초마다 서버 상태를 확인하려고. 창을 최소화하면 쉬고, 새로고침이나 게임 시작을 누르면 바로 확인해요 | 서버 주소와 포트. 닉네임이나 계정 정보는 없지만, 서버에는 IP 주소가 보여요 |
 
 약관이나 구매 페이지 같은 링크는 누를 때만 브라우저로 열려요. 문의 메일을 보내면 MCHDF가 보낸 사람의 메일 주소와 내용을 받아요. 이 밖에 런처가 정보를 보내는 곳은 없어요.
@@ -94,7 +94,7 @@ Microsoft에 요청하는 권한은 Xbox 로그인(`XboxLive.signin`)과 로그�
 
 > **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 
-MCHDF Launcher is made and published by MCHDF, which runs the Minecraft server `play.mchdf.moe`. This statement was written on December 31, 2026 and applies to version 1.3.0 and later. Questions: [admin@mchdf.moe](mailto:admin@mchdf.moe)
+MCHDF Launcher is made and published by MCHDF, which runs the Minecraft server `play.mchdf.moe`. This statement was written on December 31, 2026 and applies to version 1.3.1 and later. Questions: [admin@mchdf.moe](mailto:admin@mchdf.moe)
 
 - Everything the launcher stores stays on the player's computer. It does not send account information to MCHDF.
 - Players sign in on Microsoft's own page in their browser, so the launcher never sees a password.
@@ -149,7 +149,7 @@ Every web server the launcher contacts can see the computer's IP address, the la
 | `meta.fabricmc.net`, `maven.fabricmc.net` | At the same time, to install Fabric | The game version and the addresses of the files |
 | `api.modrinth.com`, `cdn.modrinth.com` | To install mods and shaders or look for new versions | The names of the mods and shaders, and the game version |
 | `raw.githubusercontent.com`, `api.github.com` | When the launcher starts, to read the server settings and look for a new launcher version | The address of the file |
-| `github.com` | When the player chooses to update the launcher, to download the installer | The address of the file |
+| `github.com`, `release-assets.githubusercontent.com` | When the player chooses to update the launcher, to download the installer | The address of the file |
 | `play.mchdf.moe` (the MCHDF game server) | When the launcher starts and every 30 seconds after that, to check the server status. It pauses while the window is minimized, and also runs when the player presses refresh or starts the game | The server's address and port. No player name or account information, but the server can see the IP address |
 
 Links such as the terms of use or the page to buy the game open in the browser only when clicked. If a player writes to the contact address, MCHDF receives their email address and message. The launcher does not send information anywhere else.
