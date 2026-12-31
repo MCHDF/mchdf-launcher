@@ -1,7 +1,7 @@
 {
   "name": "mchdf-launcher",
   "productName": "MCHDF 런처",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "MCHDF 서버용 비공식 마인크래프트 런처. Mojang, Microsoft와 관계없어요",
   "homepage": "https://github.com/MCHDF/mchdf-launcher#readme",
   "author": "MCHDF",
