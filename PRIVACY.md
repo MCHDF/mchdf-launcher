@@ -5,7 +5,7 @@
 > **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 > 공식 MINECRAFT 제품이 아닙니다. MOJANG 또는 MICROSOFT에 의해 승인되지 않았거나 관련되지 않았습니다.
 
-MCHDF 런처는 마인크래프트 서버 `play.mchdf.moe`를 운영하는 MCHDF가 만들고 배포해요. 이 문서는 런처 1.3.0을 기준으로 2026년 12월 31일에 썼어요. 궁금한 점은 [admin@mchdf.moe](mailto:admin@mchdf.moe)로 물어봐 주세요.
+MCHDF 런처는 마인크래프트 서버 `play.mchdf.moe`를 운영하는 MCHDF가 만들고 배포해요. 이 문서는 2026년 12월 31일에 썼고, 런처 1.3.0부터 적용돼요. 궁금한 점은 [admin@mchdf.moe](mailto:admin@mchdf.moe)로 물어봐 주세요.
 
 - 런처가 저장하는 정보는 모두 이 컴퓨터에만 있고, 계정 정보를 MCHDF에게 보내지 않아요.
 - 로그인은 브라우저의 Microsoft 페이지에서 해서, 런처는 비밀번호를 볼 수 없어요.
@@ -47,7 +47,7 @@ Microsoft에 요청하는 권한은 Xbox 로그인(`XboxLive.signin`)과 로그�
 
 ## 어디에 무엇을 보내나요
 
-런처가 접속하는 웹 서버는 이 컴퓨터의 IP 주소, 런처의 이름과 버전(`MCHDF/mchdf-launcher/1.3.0`), 언어 설정을 볼 수 있어요. 쿠키는 저장하지도 보내지도 않아요.
+런처가 접속하는 웹 서버는 이 컴퓨터의 IP 주소, 런처의 이름과 버전(`MCHDF/mchdf-launcher/<버전>`), 언어 설정을 볼 수 있어요. 쿠키는 저장하지도 보내지도 않아요.
 
 | 어디 | 언제, 왜 | 보내는 것 |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ Microsoft에 요청하는 권한은 Xbox 로그인(`XboxLive.signin`)과 로그�
 
 > **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 
-MCHDF Launcher is made and published by MCHDF, which runs the Minecraft server `play.mchdf.moe`. This statement describes version 1.3.0 and was written on December 31, 2026. Questions: [admin@mchdf.moe](mailto:admin@mchdf.moe)
+MCHDF Launcher is made and published by MCHDF, which runs the Minecraft server `play.mchdf.moe`. This statement was written on December 31, 2026 and applies to version 1.3.0 and later. Questions: [admin@mchdf.moe](mailto:admin@mchdf.moe)
 
 - Everything the launcher stores stays on the player's computer. It does not send account information to MCHDF.
 - Players sign in on Microsoft's own page in their browser, so the launcher never sees a password.
@@ -136,7 +136,7 @@ The game folder is `%APPDATA%\.mchdf` unless the player moves it in the settings
 
 ## What is sent, and where
 
-Every web server the launcher contacts can see the computer's IP address, the launcher's name and version (`MCHDF/mchdf-launcher/1.3.0`) and its language setting. The launcher neither stores nor sends cookies.
+Every web server the launcher contacts can see the computer's IP address, the launcher's name and version (`MCHDF/mchdf-launcher/<version>`) and its language setting. The launcher neither stores nor sends cookies.
 
 | Where | When and why | What is sent |
 | --- | --- | --- |

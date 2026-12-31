@@ -56,7 +56,7 @@ button{font:inherit}
 .who p{margin:8px 0 4px;font-size:14px;line-height:1.4;font-weight:500;color:#DDD8E4}
 .name{animation:name .35s ease-out}
 @keyframes name{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){.beat[data-on=true] .heart,.beat[data-on=true] .echo,.gauge,.dots,.name,.wave i,.model[data-ready=true]{animation:none}.menu,.menu .item,.menu[data-open=true],.menu[data-open=true] .item,.win path,.item span,.veil,.veil[data-on=true],.gear svg,.photo svg,.model,.model[data-ready=true][data-away=true],.preview,.preview[data-on=true],.preview img,.settings,.settings[data-open=true]{transition:none}}
+@media (prefers-reduced-motion:reduce){.beat[data-on=true] .heart,.beat[data-on=true] .echo,.gauge,.dots,.name,.wave i,.model[data-ready=true]{animation:none}.menu,.menu .item,.menu[data-open=true],.menu[data-open=true] .item,.win path,.item span,.veil,.veil[data-on=true],.gear svg,.photo svg,.help svg,.model,.model[data-ready=true][data-away=true],.preview,.preview[data-on=true],.preview img,.settings,.settings[data-open=true]{transition:none}}
 .pop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(16,12,22,.66);color:#FFFFFF;opacity:0;visibility:hidden;transition:opacity .16s ease-in,visibility 0s .16s}
 .pop[data-on=true]{opacity:1;visibility:visible;transition:opacity .2s ease-out,visibility 0s}
 .box{width:480px;box-sizing:border-box;padding:32px 32px 37px;border-radius:8px;background:#2B2336;box-shadow:0 6px 0 #17111F,0 24px 60px rgba(8,6,12,.55);transform:translateY(16px);transition:transform .16s ease-in}
@@ -111,8 +111,8 @@ a.pbtn,a.pbtn:hover{color:#FFFFFF}
 .act:hover{background:#4A4058}
 .act:active{transform:translateY(3px);box-shadow:0 1px 0 #1F1927}
 .act[aria-disabled=true]{background:#352D40;color:#A79FB4;transform:none;box-shadow:0 4px 0 #1F1927;cursor:default}
-.photo svg{transition:transform .3s cubic-bezier(.3,1.45,.45,1)}
-.photo:hover svg{transform:translateY(-3px)}
+.photo svg,.help svg{transition:transform .3s cubic-bezier(.3,1.45,.45,1)}
+.photo:hover svg,.help:hover svg{transform:translateY(-3px)}
 .pick{width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
 .mark{flex:none;box-sizing:border-box;width:112px;height:44px;border-radius:4px;background:#352D40;box-shadow:0 4px 0 #1F1927;font-weight:700;font-size:15px;line-height:44px;text-align:center;transition:background-color .15s,color .15s}
 .pick:hover .mark{background:#4A4058}
@@ -124,13 +124,21 @@ a.pbtn,a.pbtn:hover{color:#FFFFFF}
 .preview img[data-on=true]{opacity:1}
 .preview img.tower{object-position:36% 50%}
 .about small{margin-left:12px;font-size:14px;font-weight:500;color:#DDD8E4}
-.ver{position:absolute;left:180px;bottom:72px;display:flex;gap:18px;margin:0;font-size:14px;line-height:20px;font-weight:500;white-space:nowrap;color:#DDD8E4}
+.ver{position:absolute;left:242px;bottom:12px;margin:0;font-size:14px;line-height:73px;font-weight:500;color:#DDD8E4}
 .link{display:inline;padding:0;border:0;border-radius:2px;background:none;color:#FFFFFF;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .link:hover{text-decoration-thickness:2px}
 .link:focus-visible{outline:3px solid #FFFFFF;outline-offset:3px}
-/* 공식 제품이 아니라는 안내. 어느 화면에서나 같은 자리에 늘 보여요. */
-.legal{position:absolute;left:180px;bottom:29px;color:#FFFFFF;font-size:13px;line-height:19px;font-weight:500;white-space:nowrap;pointer-events:none;text-shadow:0 1px 2px rgba(16,12,22,.9),0 0 8px rgba(16,12,22,.85)}
-.legal p{margin:0}
+/* 런처 정보: 물음표 버튼을 누르면 나오는 넓은 팝업. 공식 제품이 아니라는 안내가 여기에 있어요. */
+.box[data-wide=true]{width:840px;padding:40px 40px 45px}
+.who-made{display:flex;align-items:center;gap:20px}
+.who-made img{flex:none;border-radius:8px}
+.box .who-made p{margin:4px 0 0;font-size:14px}
+.box .who-made+p{margin-top:20px}
+.box .legal{margin-top:20px;padding:16px 20px;border-radius:4px;background:#17111F}
+.box .legal p{margin:0;font-size:13px;line-height:1.7;color:#FFFFFF}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 40px;margin:24px 0 0}
+.facts dt{font-size:15px;line-height:1.4;font-weight:700}
+.facts dd{margin:6px 0 0;font-size:14px;line-height:1.6;font-weight:500;text-wrap:pretty;color:#DDD8E4}
 .seg button:focus-visible,.act:focus-visible,.mem input:focus-visible{outline:3px solid #FFFFFF;outline-offset:3px}
 .play{transition:transform .08s,box-shadow .08s,filter .12s}
 .play:hover{filter:brightness(.93)}

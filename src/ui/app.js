@@ -129,7 +129,7 @@ const actions = {
   closePage: () => go('home'), toggleSettings: () => go(ui.page === 'settings' ? 'home' : 'settings'), toggleShader: () => go(ui.page === 'shader' ? 'home' : 'shader'), pageKey: (e) => { if (e.key === 'Escape') go('home'); },
   setMem: (e) => { s.settings.memory = Number(e.target.value); draw(); run('setting', 'memory', s.settings.memory); },
   openFolder: () => run('openFolder'), moveFolder: () => { if (view.working !== 'true') run('moveFolder'); }, check: () => { if (view.checkOff !== 'true') run('check'); },
-  minimize: () => run('minimize'), quit: () => run('close'), buy: () => run('buy'), terms: () => run('terms'), privacy: () => run('privacy'), contact: () => run('contact'),
+  minimize: () => run('minimize'), quit: () => run('close'), buy: () => run('buy'), terms: () => run('terms'), privacy: () => run('privacy'), contact: () => run('contact'), license: () => run('license'), notices: () => run('notices'), source: () => run('source'), about: () => openPop('about'),
   popClose: () => { if (ui.pop === 'launcherLoad') return; if (ui.pop === 'loading') run('stopShader'); if (ui.pop === 'browser') run('stopSignIn'); closePop(); }, popKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); actions.popClose(); } },
   popLogin: () => { closePop(); run('signIn'); }, popRestart: () => { closePop(); run('play'); }, popPlay: () => { closePop(); run('play', { alone: true }); }, popReget: () => { closePop(); run('shader', ui.want); },
   popUpdate: () => { openPop('launcherLoad'); run('updateLauncher'); },
@@ -176,7 +176,7 @@ function values() {
 
   // 팝업이 사라지는 동안에는 마지막 내용을 그대로 둬요.
   const p = s.shader?.p ?? (ui.pop ? 0 : 100);
-  return Object.assign(v, { popOn: String(!!ui.pop), popIs: { [ui.shown ?? 'none']: true }, popX: !['loading', 'launcherLoad'].includes(ui.shown), game: s.game, missing: s.missing.map((m) => MODS[m] ?? m).join(', '), newVersion: s.release?.version ?? '', newValue: s.release?.p ?? 0, newText: (s.release?.p ?? 0) + '%', copyLabel: ui.copied ? '복사했어요' : '오류 기록 복사', asking: String(ui.asking), askLabel: ui.asking ? '확인하는 중' : '다시 확인', wantName: SHADERS[s.shader?.key ?? ui.want ?? 'off'], loadValue: p, loadText: p + '%' });
+  return Object.assign(v, { popOn: String(!!ui.pop), popIs: { [ui.shown ?? 'none']: true }, popWide: String(ui.shown === 'about'), popX: !['loading', 'launcherLoad'].includes(ui.shown), game: s.game, missing: s.missing.map((m) => MODS[m] ?? m).join(', '), newVersion: s.release?.version ?? '', newValue: s.release?.p ?? 0, newText: (s.release?.p ?? 0) + '%', copyLabel: ui.copied ? '복사했어요' : '오류 기록 복사', asking: String(ui.asking), askLabel: ui.asking ? '확인하는 중' : '다시 확인', wantName: SHADERS[s.shader?.key ?? ui.want ?? 'off'], loadValue: p, loadText: p + '%' });
 }
 function draw() { view = values(); page.update(view); people(); lock(); }
 

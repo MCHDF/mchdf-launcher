@@ -9,7 +9,7 @@ import { failed, openWindow, step } from './window.js';
 
 const root = await mkdtemp(join(tmpdir(), 'mchdf-e2e-')), data = join(root, 'mchdf-launcher'), dir = join(root, '.mchdf');
 let server = await fakeServer(15, 0, 'Paper 26.3', crowd(12)), w; const { port } = server;
-const mine = JSON.parse(await readFile(new URL('../pack.json', import.meta.url), 'utf8'));
+const [mine, { version }] = await Promise.all(['pack.json', 'package.json'].map(async (f) => JSON.parse(await readFile(new URL(`../${f}`, import.meta.url), 'utf8'))));
 // 런처가 마지막으로 받아 둔 pack.json. 서버 주소만 이 컴퓨터로 바꿔서, 진짜 서버에는 묻지 않아요.
 const pack = (more) => writeFile(join(data, 'pack.json'), JSON.stringify({ ...mine, contact: 'help@server.example', ...more, revision: mine.revision + 100_000, server: { name: 'MCHDF', host: '127.0.0.1', port } }));
 // 어떤 주소도 찾지 못하게 해서, 테스트하는 동안에는 인터넷에 나가지 않아요. 브라우저를 여는 대신 주소를 적어 둬요.
@@ -31,13 +31,23 @@ try {
     await server.close(); server = await fakeServer(13, port, 'Paper 26.3', crowd(13)); await w.page.locator('.net button').first().click(); await w.press('접속 인원 새로고침'); await w.page.locator('.turn[aria-disabled=true]').waitFor();
     await w.see('13명 접속 중'); await w.page.locator('.who li:last-child', { hasText: 'Player_13' }).waitFor(); await w.page.locator('.turn[aria-disabled=false]').waitFor(); await w.page.keyboard.press('Escape');
   });
-  await step('공식 제품이 아니라는 안내가 모든 화면에 보인다', async () => {
-    const both = async () => { for (const text of ['공식 MINECRAFT 제품이 아닙니다. MOJANG 또는 MICROSOFT에 의해 승인되지 않았거나 관련되지 않았습니다.', 'NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.']) { const box = await w.page.locator('.legal p', { hasText: text }).boundingBox(); assert.ok(box.x >= 164 && box.x + box.width <= 919 && box.y + box.height <= 720, JSON.stringify(box)); } };
-    await both(); for (const name of ['설정', '셰이더']) { await w.press(name); await w.page.waitForTimeout(500); await both(); if (name === '셰이더') await w.shot('7-shader'); await w.press(`${name} 닫기`); await w.page.waitForTimeout(400); }
+  await step('물음표를 누르면 런처 소개, 공식 제품이 아니라는 안내, 라이선스가 나온다', async () => {
+    const { page } = w, notice = page.getByText('NOT AN OFFICIAL MINECRAFT PRODUCT').filter({ visible: true }); assert.equal(await notice.count(), 0, '첫 화면에는 안내문이 없다');
+    // 어느 화면에서나 열 수 있고, 닫으면 보던 화면으로 돌아가요.
+    for (const from of [null, '설정', '셰이더']) {
+      if (from) { await w.press(from); await page.waitForTimeout(500); if (from === '셰이더') await w.shot('7-shader'); }
+      await w.press('런처 정보'); await w.title('MCHDF 런처'); await w.see(`버전 ${version}`); await w.see('비공식 런처예요');
+      assert.deepEqual(await page.locator('.pop .legal p').allTextContents(), ['공식 MINECRAFT 제품이 아닙니다. MOJANG 또는 MICROSOFT에 의해 승인되지 않았거나 관련되지 않았습니다.', 'NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.']);
+      if (!from) { const fits = await page.locator('.box').evaluate((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && [...x.querySelectorAll('.pbtn')].every((i) => i.scrollWidth <= i.clientWidth); }); assert.ok(fits, '팝업이 창 안에 다 들어온다'); await page.waitForFunction(() => document.querySelector('.who-made img').naturalWidth > 0); await w.shot('8-about'); }
+      await page.locator('.box:focus').waitFor(); await page.keyboard.press('Escape'); await w.closed(); await page.locator('.help:focus').waitFor(); if (from) { await w.press(`${from} 닫기`); await page.waitForTimeout(400); }
+    }
   });
-  await step('설정에서 만든 곳, 문의, 약관, 개인정보 처리 방침을 볼 수 있다', async () => {
-    await w.press('설정'); await w.page.waitForTimeout(500); await w.see('만든 곳 MCHDF'); for (const name of ['help@server.example', '이용 약관', '개인정보 처리 방침']) await w.press(name); await w.shot('8-settings');
-    assert.deepEqual(await opened(), ['mailto:help@server.example', 'https://github.com/MCHDF/mchdf-launcher/blob/main/TERMS.md', 'https://github.com/MCHDF/mchdf-launcher/blob/main/PRIVACY.md']);
+  await step('런처 정보에서 문의, 라이선스, 약관, 개인정보 처리 방침, 소스 코드를 연다', async () => {
+    const repo = 'https://github.com/MCHDF/mchdf-launcher', links = { 'help@server.example': 'mailto:help@server.example', 'Apache License 2.0': `${repo}/blob/main/LICENSE`, '이용 약관': `${repo}/blob/main/TERMS.md`, '개인정보 처리 방침': `${repo}/blob/main/PRIVACY.md`, '오픈소스 고지': `${repo}/blob/main/THIRD-PARTY-NOTICES.md`, '소스 코드': repo };
+    await w.press('런처 정보'); await w.title('MCHDF 런처'); for (const name of Object.keys(links)) await w.press(name); assert.deepEqual(await opened(), Object.values(links)); await w.press('닫기'); await w.closed();
+  });
+  await step('설정에서 런처 버전을 보고 설정을 바꾼다', async () => {
+    await w.press('설정'); await w.page.waitForTimeout(500); await w.see(`런처 ${version}`); await w.shot('8-settings');
     await w.page.getByRole('group', { name: '게임 화면' }).getByRole('button', { name: '전체 화면' }).click(); await w.page.keyboard.press('Escape');
   });
   await step('앱을 등록하기 전에는 로그인할 수 없다고 알린다', async () => { await w.press('로그인'); await w.title('아직 로그인할 수 없어요'); await w.shot('2-not-ready'); await w.press('확인'); await w.closed(); });

@@ -250,7 +250,7 @@ async function moveFolder() {
   finally { moving = false; push({ check: { stage: '' } }); }
 }
 
-const DOCS = 'https://github.com/MCHDF/mchdf-launcher/blob/main/';
+const REPO = 'https://github.com/MCHDF/mchdf-launcher', read = (name) => shell.openExternal(`${REPO}/blob/main/${name}`);
 const actions = {
   // 화면이 팝업을 띄울 준비가 되면 한 번 불러요.
   ready: () => { if (!begun) { begun = true; checkLauncher(); update(); } },
@@ -262,7 +262,7 @@ const actions = {
   openFolder: async () => { await mkdir(settings.dir, { recursive: true }); await shell.openPath(settings.dir); },
   copyLog: async () => { clipboard.writeText(await game.errorLog(settings.dir, crashed ?? 0, [session?.access, session?.refresh])); },
   buy: () => shell.openExternal('https://www.minecraft.net/'),
-  terms: () => shell.openExternal(DOCS + 'TERMS.md'), privacy: () => shell.openExternal(DOCS + 'PRIVACY.md'),
+  terms: () => read('TERMS.md'), privacy: () => read('PRIVACY.md'), license: () => read('LICENSE'), notices: () => read('THIRD-PARTY-NOTICES.md'), source: () => shell.openExternal(REPO),
   contact: () => { if (pack.contact) return shell.openExternal(`mailto:${pack.contact}`); },
   minimize: () => win.minimize(), close: () => win.close(),
 };

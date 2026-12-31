@@ -16,9 +16,9 @@ MCHDF 마인크래프트 서버(`play.mchdf.moe`)에 바로 접속하는 윈도�
 
 아직 마인크래프트 API 사용 승인을 받지 못했어요. 승인이 나기 전에는 로그인해도 "아직 로그인할 수 없어요"라고 나오고, 이 런처로 게임을 켤 수 없어요.
 
-| 로그인하기 전 첫 화면 | 로그인할 때 |
-| --- | --- |
-| ![로그인하기 전 첫 화면. 위에는 서버 상태가, 아래에는 공식 제품이 아니라는 안내가 있어요](docs/home.jpg) | ![브라우저에서 로그인해 달라는 안내. 이용 약관과 개인정보 처리 방침으로 가는 링크가 있어요](docs/sign-in.jpg) |
+| 로그인하기 전 첫 화면 | 물음표 버튼을 눌렀을 때 | 로그인할 때 |
+| --- | --- | --- |
+| ![로그인하기 전 첫 화면. 위에는 서버 상태가, 왼쪽 아래에는 설정, 셰이더, 물음표 버튼이 있어요](docs/home.jpg) | ![런처 정보 팝업. 런처 소개, 공식 제품이 아니라는 안내, 만든 곳, 문의 이메일, 라이선스가 있어요](docs/about.jpg) | ![브라우저에서 로그인해 달라는 안내. 이용 약관과 개인정보 처리 방침으로 가는 링크가 있어요](docs/sign-in.jpg) |
 
 ## 로그인과 소유 확인
 
@@ -35,7 +35,7 @@ MCHDF 마인크래프트 서버(`play.mchdf.moe`)에 바로 접속하는 윈도�
 
 ## 만든 곳과 문의
 
-이 런처는 `play.mchdf.moe` 서버를 운영하는 MCHDF가 만들고 배포해요. 런처에 대한 책임은 모두 MCHDF에 있고, Mojang과 Microsoft에는 없어요.
+이 런처는 `play.mchdf.moe` 서버를 운영하는 MCHDF가 만들고 배포해요. 런처에 대한 책임은 모두 MCHDF에 있고, Mojang과 Microsoft에는 없어요. 런처 왼쪽 아래의 물음표 버튼을 눌러도 만든 곳과 문의 이메일, 라이선스를 볼 수 있어요.
 
 문의는 이메일로 해 주세요: [admin@mchdf.moe](mailto:admin@mchdf.moe)
 
@@ -52,6 +52,8 @@ MCHDF Launcher is an independent, third-party Windows launcher for the players o
 
 **Publisher and contact.** MCHDF, which runs that server, makes and publishes this launcher and alone is responsible for it. Mojang and Microsoft are not. Contact MCHDF by email: [admin@mchdf.moe](mailto:admin@mchdf.moe)
 
+In the launcher, the question mark button at the bottom left opens a popup with the notice above, the publisher, the contact address, the license and links to the terms and the privacy statement. The message shown at sign-in also says that this is not an official product.
+
 **Status.** Approval to use the Minecraft API is still pending. Until it is granted, nobody can complete sign-in, so nobody can start the game with this launcher.
 
 **What it does.** After a player signs in with an account that owns Minecraft: Java Edition and presses the start button, the launcher downloads the game, Java, Fabric and a short list of mods, starts the game and joins the server. Without signing in, a player can see the server status and online players, change settings and pick a shader pack, but no game files are downloaded. The launcher has no ads, payments or telemetry.
@@ -61,7 +63,7 @@ The mods and shader packs are listed in [`pack.json`](pack.json). At the moment:
 - **Mods:** Fabric API, Iris, Sodium, Lithium, FerriteCore, ImmediatelyFast, Dynamic FPS, Just Enough Items, AppleSkin and Chat Heads, plus any mod these require
 - **Optional shader packs:** Sildur's Vibrant Shaders, BSL, Complementary Reimagined and Rethinking Voxels
 
-Screenshots: [home screen before sign-in](docs/home.jpg), [message shown during sign-in](docs/sign-in.jpg).
+Screenshots: [home screen before sign-in](docs/home.jpg), [popup behind the question mark button](docs/about.jpg), [message shown during sign-in](docs/sign-in.jpg).
 
 ### Sign-in and ownership
 
@@ -111,7 +113,7 @@ The pictures in `src/ui/assets/photos`, `src/ui/assets/shaders` and `docs` show 
 
 | 이름 | 뜻 |
 | --- | --- |
-| `contact` | 문의를 받는 이메일. 런처의 설정 화면에 나와요. 이 저장소의 문서에 적힌 주소와 같아야 해요 |
+| `contact` | 문의를 받는 이메일. 런처의 물음표 버튼을 누르면 나와요. 이 저장소의 문서에 적힌 주소와 같아야 해요 |
 | `microsoftClientId` | 이 런처용으로 등록한 Microsoft 앱의 ID |
 | `server` | 서버 이름, 주소, 포트 |
 | `minecraft` | 게임 버전. 서버에 닿으면 서버의 버전을 써요 |

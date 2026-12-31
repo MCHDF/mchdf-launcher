@@ -14,6 +14,7 @@ try {
   await step('로그인하면 이름과 캐릭터가 나오고, 계정을 바꾸거나 로그아웃할 수 있다', async () => {
     await show({ account: { id: 'a', name: 'Player' }, skin: { id: 'a', skin, cape: null, slim: true } }); await page.locator('canvas.model[data-ready=true]').waitFor(); await shot('3-signed-in');
     await press('Player'); await press('계정 바꾸기'); await page.waitForTimeout(400); await press('Player'); await press('로그아웃'); await page.waitForTimeout(400); await only(['signIn'], ['signOut']);
+    await press('런처 정보'); await title('MCHDF 런처'); assert.deepEqual(await page.locator('.facts dt').allTextContents(), ['만든 곳', '라이선스', '함께 들어 있는 것'], '문의할 이메일이 없으면 그 칸은 없다'); await press('닫기'); await closed();
   });
   await step('받는 동안 얼마나 받았는지, 멈추면 왜 멈췄는지 보여 준다', async () => {
     await show({ job: { update: false, stage: 'run', p: 42, group: '게임', got: 42e6, total: 100e6 } }); await see('설치 중'); await see('게임 받는 중 42 / 100MB'); await see('42%'); await shot('4-installing');
