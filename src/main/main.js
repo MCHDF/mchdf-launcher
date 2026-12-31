@@ -280,7 +280,7 @@ async function ready() {
   const last = await readJson(data('server-version.json'));
   seen = last?.host === pack.server.host && last.pack === pack.minecraft && versionIn(last.version) ? last : { version: pack.minecraft };
   state.settings = settings; state.game = seen.version; state.contact = pack.contact ?? '';
-  win = new BrowserWindow({ width: 1280, height: 720, useContentSize: true, frame: false, resizable: false, maximizable: false, fullscreenable: false, show: false, backgroundColor: '#1A1420', title: 'MCHDF 런처', icon: file('../../build/icon.png'), webPreferences: { preload: file('../preload.cjs'), sandbox: true, contextIsolation: true } });
+  win = new BrowserWindow({ width: 1280, height: 720, useContentSize: true, frame: false, resizable: false, maximizable: false, fullscreenable: false, show: false, backgroundColor: '#1A1420', title: 'MCHDF 런처', icon: file(`../../build/icon.${process.platform === 'win32' ? 'ico' : 'png'}`), webPreferences: { preload: file('../preload.cjs'), sandbox: true, contextIsolation: true } });
   win.removeMenu(); win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', (e) => e.preventDefault());
   showAccount(); look();

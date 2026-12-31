@@ -11,12 +11,12 @@ The source code of MCHDF Launcher is released under the [Apache License 2.0](LIC
 다음은 Apache License 2.0으로 쓰도록 허락한 것이 아니에요.
 
 - **마인크래프트 화면 사진** (`src/ui/assets/photos`, `src/ui/assets/shaders`): MCHDF가 찍은 게임 화면이에요. 사진에 나오는 마인크래프트의 내용은 Mojang의 것이에요.
-- **MCHDF라는 이름과 아이콘** (`build/icon.png`)
+- **MCHDF라는 이름과 아이콘** (`build/icon.png`, `build/icon.ico`)
 
 The Apache License 2.0 does not cover the following.
 
 - **Minecraft pictures** (`src/ui/assets/photos`, `src/ui/assets/shaders`): screenshots taken by MCHDF. The Minecraft content they show belongs to Mojang.
-- **The MCHDF name and icon** (`build/icon.png`)
+- **The MCHDF name and icon** (`build/icon.png`, `build/icon.ico`)
 
 ## 함께 들어 있는 것 / Included
 

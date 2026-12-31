@@ -131,7 +131,7 @@ a.pbtn,a.pbtn:hover{color:#FFFFFF}
 /* 런처 정보: 물음표 버튼을 누르면 나오는 넓은 팝업. 공식 제품이 아니라는 안내가 여기에 있어요. */
 .box[data-wide=true]{width:840px;padding:40px 40px 45px}
 .who-made{display:flex;align-items:center;gap:20px}
-.who-made img{flex:none;border-radius:8px}
+.who-made img{flex:none;image-rendering:pixelated}
 .box .who-made p{margin:4px 0 0;font-size:14px}
 .box .who-made+p{margin-top:20px}
 .box .legal{margin-top:20px;padding:16px 20px;border-radius:4px;background:#17111F}
