@@ -1,5 +1,6 @@
 {
-  "revision": 2,
+  "revision": 3,
+  "contact": "admin@mchdf.moe",
   "microsoftClientId": "780dfc30-e852-4c8a-a7c2-c024c34cbcc8",
   "server": { "name": "MCHDF", "host": "play.mchdf.moe", "port": 25565 },
   "minecraft": "26.3",

@@ -129,7 +129,7 @@ const actions = {
   closePage: () => go('home'), toggleSettings: () => go(ui.page === 'settings' ? 'home' : 'settings'), toggleShader: () => go(ui.page === 'shader' ? 'home' : 'shader'), pageKey: (e) => { if (e.key === 'Escape') go('home'); },
   setMem: (e) => { s.settings.memory = Number(e.target.value); draw(); run('setting', 'memory', s.settings.memory); },
   openFolder: () => run('openFolder'), moveFolder: () => { if (view.working !== 'true') run('moveFolder'); }, check: () => { if (view.checkOff !== 'true') run('check'); },
-  minimize: () => run('minimize'), quit: () => run('close'), buy: () => run('buy'),
+  minimize: () => run('minimize'), quit: () => run('close'), buy: () => run('buy'), terms: () => run('terms'), privacy: () => run('privacy'), contact: () => run('contact'),
   popClose: () => { if (ui.pop === 'launcherLoad') return; if (ui.pop === 'loading') run('stopShader'); if (ui.pop === 'browser') run('stopSignIn'); closePop(); }, popKey: (e) => { if (e.key === 'Escape') { e.stopPropagation(); actions.popClose(); } },
   popLogin: () => { closePop(); run('signIn'); }, popRestart: () => { closePop(); run('play'); }, popPlay: () => { closePop(); run('play', { alone: true }); }, popReget: () => { closePop(); run('shader', ui.want); },
   popUpdate: () => { openPop('launcherLoad'); run('updateLauncher'); },
@@ -149,7 +149,7 @@ const mb = (n) => Math.round(n / 1e6).toLocaleString('ko-KR');
 
 function values() {
   const { settings: set, limits, job, account, signing, check } = s, home = ui.page === 'home', stage = job?.stage ?? 'none', at = Math.min(100, job?.p ?? 0), into = account && !signing;
-  const v = { ...actions, ...fixed, version: s.version, dir: set.dir, nickname: account?.name ?? '' };
+  const v = { ...actions, ...fixed, version: s.version, email: s.contact, dir: set.dir, nickname: account?.name ?? '' };
   const net = ui.asking ? 'wait' : s.server.status;
   Object.assign(v, { serverText: SERVER[net][0], serverColor: SERVER[net][1], serverWait: net === 'wait', serverOpen: String(net === 'open'), serverIsOpen: net === 'open', serverPlayers: s.server.players.toLocaleString('ko-KR') + '명 접속 중' });
   // 서버가 이름을 보내 주지 않으면 인원만 보여 줘요. 여섯 명까지는 한 칸, 그보다 많으면 두 칸으로 놓아요.
@@ -169,8 +169,8 @@ function values() {
 
   const mem = set.memory, { best, max } = limits, working = ['check', 'run', 'open', 'play'].includes(stage) || check.stage === 'move', checking = check.stage === 'run';
   Object.assign(v, { mem, memMax: max, memText: mem + 'GB', memAt: String((mem - 2) / (max - 2)), memTip: mem < best - 2 ? `너무 적으면 게임이 자주 끊겨요. ${best}GB를 추천해요` : mem > best + 4 ? '너무 많이 할당하면 컴퓨터가 느려질 수 있어요' : `이 컴퓨터에는 ${best}GB를 추천해요`,
-    working: String(working || checking), checkOff: String(working || checking), checkLabel: checking ? '검사하는 중' : ['ok', 'fail'].includes(check.stage) ? '다시 검사' : '검사하기',
-    checkTip: check.stage === 'move' ? '게임 폴더를 옮기고 있어요' : stage === 'check' ? '업데이트를 확인하고 있어요' : working ? '게임을 받거나 실행하는 동안에는 검사할 수 없어요' : checking ? '파일을 하나씩 확인하고 있어요' : check.stage === 'ok' ? (check.fixed ? `망가진 파일 ${check.fixed}개를 다시 받았어요` : '모두 정상이에요') : check.stage === 'none' ? '아직 받은 게임이 없어요. 게임 시작을 누르면 받아요' : check.stage === 'fail' ? '파일을 다시 받지 못했어요. 인터넷 연결을 확인해 주세요' : '게임이 켜지지 않을 때, 망가진 파일을 찾아 다시 받아요' });
+    working: String(working || checking), checkOff: String(!account || working || checking), checkLabel: checking ? '검사하는 중' : ['ok', 'fail'].includes(check.stage) ? '다시 검사' : '검사하기',
+    checkTip: check.stage === 'move' ? '게임 폴더를 옮기고 있어요' : !account ? '게임을 가진 계정으로 로그인하면 검사할 수 있어요' : stage === 'check' ? '업데이트를 확인하고 있어요' : working ? '게임을 받거나 실행하는 동안에는 검사할 수 없어요' : checking ? '파일을 하나씩 확인하고 있어요' : check.stage === 'ok' ? (check.fixed ? `망가진 파일 ${check.fixed}개를 다시 받았어요` : '모두 정상이에요') : check.stage === 'none' ? '아직 받은 게임이 없어요. 게임 시작을 누르면 받아요' : check.stage === 'fail' ? '파일을 다시 받지 못했어요. 인터넷 연결을 확인해 주세요' : '게임이 켜지지 않을 때, 망가진 파일을 찾아 다시 받아요' });
   for (const [name, key, value] of CHOICES) v[name + 'On'] = String(set[key] === value);
   for (const k of Object.keys(SHADERS)) { const on = set.shader === k; v[k + 'Pick'] = String(on); v[k + 'Mark'] = on ? '사용 중' : '선택'; }
 

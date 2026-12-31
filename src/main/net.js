@@ -6,7 +6,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 // 어느 서버에든 이 런처의 이름을 그대로 밝혀요.
-const AGENT = `MCHDF/mchdf-launcher/${JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version}`;
+export const AGENT = `MCHDF/mchdf-launcher/${JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version}`;
 const STALL = 30_000;
 let fetcher = (...a) => globalThis.fetch(...a);
 export const useFetch = (f) => { fetcher = f; };

@@ -17,7 +17,8 @@
     "test": "node --test test/*.test.js",
     "dist": "electron-builder --win nsis --x64 --publish never",
     "test:app": "node test/app.e2e.js",
-    "smoke": "node scripts/smoke.js"
+    "test:screens": "node test/screens.e2e.js",
+    "check:mods": "node scripts/check-mods.js"
   },
   "devDependencies": {
     "@fontsource/gothic-a1": "6.0.0",

@@ -26,20 +26,22 @@ jobs:
       - run: npm test
       - run: npm install --no-save playwright && node node_modules/electron/install.js
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      # 두 검사 모두 로그인하지 않고, 게임을 받거나 켜지 않아요.
       - run: xvfb-run -a npm run test:app -- shots
+      - run: xvfb-run -a npm run test:screens -- shots
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: screenshots, path: shots, if-no-files-found: ignore }
 
-  smoke:
-    name: 실제 파일 받아서 검사하기
+  mods:
+    name: 모드와 셰이더 파일 검사하기
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - run: npm run smoke
+      - run: npm run check:mods
 
   build:
     name: 윈도우 설치 파일
@@ -81,17 +83,28 @@ jobs:
   release:
     name: 배포
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, smoke, build]
+    needs: [test, mods, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
-        with: { name: MCHDF-Launcher-Setup }
-      # GitHub 웹에서 릴리즈를 먼저 만들었으면 설치 파일만 붙여요.
+        with: { name: MCHDF-Launcher-Setup, path: setup }
+      # 릴리즈 설명은 공식 제품이 아니라는 안내와 CHANGELOG.md의 이 버전 부분이에요. 변경 기록에 이 버전이 없으면 배포하지 않아요.
       - run: |
-          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then gh release upload "$TAG" ./*.exe --repo "$REPO" --clobber
-          else gh release create "$TAG" ./*.exe --repo "$REPO" --title "MCHDF 런처 $TAG" --generate-notes; fi
+          awk -v head="## ${TAG#v} " 'index($0, head) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > changes.md
+          grep -q '[^[:space:]]' changes.md || { echo "CHANGELOG.md에 ${TAG#v} 버전이 없어요"; exit 1; }
+          {
+            echo '> **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**'
+            echo '> 공식 MINECRAFT 제품이 아닙니다. MOJANG 또는 MICROSOFT에 의해 승인되지 않았거나 관련되지 않았습니다.'
+            cat changes.md
+          } > notes.md
+          # GitHub 웹에서 릴리즈를 먼저 만들었으면 설치 파일을 붙이고, 설명이 비어 있을 때만 채워요.
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+            gh release upload "$TAG" setup/*.exe --repo "$REPO" --clobber
+            [ -n "$(gh release view "$TAG" --repo "$REPO" --json body --jq .body)" ] || gh release edit "$TAG" --repo "$REPO" --notes-file notes.md
+          else gh release create "$TAG" setup/*.exe --repo "$REPO" --title "MCHDF 런처 $TAG" --notes-file notes.md; fi
         env:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}

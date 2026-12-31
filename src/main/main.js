@@ -1,14 +1,13 @@
 import { BrowserWindow, app, clipboard, dialog, ipcMain, nativeImage, net, safeStorage, shell } from 'electron';
 import { spawn } from 'node:child_process';
-import { chmod, cp, mkdir, rename, rm, rmdir } from 'node:fs/promises';
+import { cp, mkdir, rename, rm, rmdir } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as auth from './auth.js';
-import { endpoints } from './endpoints.js';
 import { BadSkin, cutFace, faces } from './faces.js';
 import * as game from './game.js';
 import { install, isEmpty, readPlan, repair } from './install.js';
-import { HttpError, download, useFetch } from './net.js';
+import { AGENT, HttpError, download, useFetch } from './net.js';
 import { loadPack } from './pack.js';
 import { ping } from './ping.js';
 import { getShader, updateShaders, useShader } from './shaders.js';
@@ -24,7 +23,7 @@ let win, pack, session, settings, store, heads, job = null, running = null, cras
 // seen: 마지막으로 확인한 서버의 게임 버전, checkedAt: 모드와 셰이더의 새 버전을 마지막으로 찾아본 때
 let seen, serverSays = '', lookedAt = 0, checkedAt = 0, release = null, replacing = false, begun = false;
 
-const state = { version: app.getVersion(), account: null, skin: null, signing: false, server: { status: 'wait', players: 0, list: [] }, job: null, check: { stage: '' }, shader: null, limits, settings: null, game: '', missing: [], release: null };
+const state = { version: app.getVersion(), contact: '', account: null, skin: null, signing: false, server: { status: 'wait', players: 0, list: [] }, job: null, check: { stage: '' }, shader: null, limits, settings: null, game: '', missing: [], release: null };
 const send = (channel, value) => { if (win && !win.isDestroyed()) win.webContents.send(channel, value); };
 let queued = false;
 function push(change) {
@@ -36,8 +35,10 @@ const save = () => { push({ settings }); return saving = saving.catch(() => {}).
 const online = () => net.isOnline();
 
 // ── 로그인 ────────────────────────────────
+// 쿠키는 저장하지도 보내지도 않아요.
+const visit = (url, options) => net.fetch(url, { ...options, credentials: 'omit' });
 async function bytes(url) {
-  const res = await net.fetch(url.replace('http://textures.minecraft.net/', 'https://textures.minecraft.net/'), { signal: AbortSignal.timeout(10_000) });
+  const res = await visit(url.replace('http://textures.minecraft.net/', 'https://textures.minecraft.net/'), { headers: { 'User-Agent': AGENT }, signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new HttpError(res.status, url);
   return Buffer.from(await res.arrayBuffer());
 }
@@ -125,9 +126,11 @@ function progress(mine) {
     onProgress: ({ group, got, total }) => { p = total ? 100 * got / total : 0; if (Date.now() - last > 100) { last = Date.now(); show({ stage: 'run', p, group, got, total }); } },
   };
 }
+// 게임을 가진 계정인지 확인한 다음에만 게임 파일을 받아요.
+const owned = () => session?.owned === true;
 // 런처를 켰을 때, 이미 설치한 게임이 있으면 한 번 확인해요.
 async function update() {
-  if (working() || !(await readPlan(settings.dir)) || working()) return;
+  if (!owned() || working() || !(await readPlan(settings.dir)) || working()) return;
   const me = job = new AbortController(), { signal } = me, mine = () => job === me, { show, fail, onStart, onProgress } = progress(mine);
   show({ stage: 'check' });
   try { await look(); signal.throwIfAborted(); await prepare({ signal, check: true, onStart, onProgress }); if (mine()) { job = null; push({ job: null }); } }
@@ -139,7 +142,8 @@ async function update() {
   }
 }
 async function checkLauncher() {
-  if (!app.isPackaged || !endpoints.release) return;
+  // 런처 업데이트는 윈도우용 설치 파일만 있어요.
+  if (!app.isPackaged || process.platform !== 'win32') return;
   await rm(data('update'), { recursive: true, force: true }).catch(() => {});
   try { release = await findLauncher(app.getVersion()); } catch (e) { return console.error('release:', e.message); }
   if (release) { push({ release: { version: release.version, p: 0 } }); popup('launcher'); }
@@ -152,7 +156,6 @@ async function updateLauncher() {
     const path = data(`update/${release.name}`); let got = 0;
     const show = () => push({ release: { version: release.version, p: Math.min(100, Math.floor(100 * got / release.size)) } }); show();
     await download(release, path, { onBytes: (n) => { got += n; show(); } });
-    if (process.platform !== 'win32') await chmod(path, 0o755);
     const child = spawn(path, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' });
     await new Promise((ok, no) => { child.once('spawn', ok); child.once('error', no); });
     child.unref(); app.quit();
@@ -220,7 +223,7 @@ async function chooseShader(key) {
 
 // ── 설정 ─────────────────────────────────
 async function check() {
-  if (working()) return;
+  if (!owned() || working()) return;
   push({ check: { stage: 'run' } });
   try { const fixed = await repair(settings.dir); push({ check: { stage: fixed === null ? 'none' : 'ok', fixed } }); }
   catch (e) { console.error('check:', e.message); push({ check: { stage: 'fail' } }); }
@@ -247,6 +250,7 @@ async function moveFolder() {
   finally { moving = false; push({ check: { stage: '' } }); }
 }
 
+const DOCS = 'https://github.com/MCHDF/mchdf-launcher/blob/main/';
 const actions = {
   // 화면이 팝업을 띄울 준비가 되면 한 번 불러요.
   ready: () => { if (!begun) { begun = true; checkLauncher(); update(); } },
@@ -258,6 +262,8 @@ const actions = {
   openFolder: async () => { await mkdir(settings.dir, { recursive: true }); await shell.openPath(settings.dir); },
   copyLog: async () => { clipboard.writeText(await game.errorLog(settings.dir, crashed ?? 0, [session?.access, session?.refresh])); },
   buy: () => shell.openExternal('https://www.minecraft.net/'),
+  terms: () => shell.openExternal(DOCS + 'TERMS.md'), privacy: () => shell.openExternal(DOCS + 'PRIVACY.md'),
+  contact: () => { if (pack.contact) return shell.openExternal(`mailto:${pack.contact}`); },
   minimize: () => win.minimize(), close: () => win.close(),
 };
 ipcMain.handle('do', (e, name, ...args) => {
@@ -266,14 +272,14 @@ ipcMain.handle('do', (e, name, ...args) => {
 });
 
 async function ready() {
-  useFetch((url, options) => net.fetch(url, options));
+  useFetch(visit);
   store = accounts(data('account.bin'), safeStorage);
   heads = await faces(data('faces.json'), { draw: drawFace });
   settings = clean(await readJson(data('settings.json')), limits, join(app.getPath('appData'), '.mchdf'));
   [pack, session] = await Promise.all([loadPack(data('pack.json')), store.load()]);
   const last = await readJson(data('server-version.json'));
   seen = last?.host === pack.server.host && last.pack === pack.minecraft && versionIn(last.version) ? last : { version: pack.minecraft };
-  state.settings = settings; state.game = seen.version;
+  state.settings = settings; state.game = seen.version; state.contact = pack.contact ?? '';
   win = new BrowserWindow({ width: 1280, height: 720, useContentSize: true, frame: false, resizable: false, maximizable: false, fullscreenable: false, show: false, backgroundColor: '#1A1420', title: 'MCHDF 런처', icon: file('../../build/icon.png'), webPreferences: { preload: file('../preload.cjs'), sandbox: true, contextIsolation: true } });
   win.removeMenu(); win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); win.webContents.on('will-navigate', (e) => e.preventDefault());

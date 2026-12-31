@@ -3,11 +3,11 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
-import * as auth from '../src/main/auth.js';
-import { set } from '../src/main/endpoints.js';
+import { endpoints } from '../src/main/endpoints.js';
 import { BadSkin, cutFace, faces } from '../src/main/faces.js';
-import { buildArgs, errorLog, writeOptions, writeServers } from '../src/main/game.js';
+import { buildArgs, errorLog, start, writeOptions, writeServers } from '../src/main/game.js';
 import { allowed, install, mavenPath, readPlan, repair, safe } from '../src/main/install.js';
+import { download } from '../src/main/net.js';
 import { loadPack, valid } from '../src/main/pack.js';
 import { ping } from '../src/main/ping.js';
 import { getShader, updateShaders, useShader } from '../src/main/shaders.js';
@@ -15,10 +15,10 @@ import { clean, memoryLimits } from '../src/main/store.js';
 import { findLauncher, newer, versionIn } from '../src/main/updates.js';
 import { crowd, fake, fakeServer } from './fake.js';
 
-let f, dir;
-before(async () => { f = await fake(); set(f.endpoints); });
-after(() => f.close());
-beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'mchdf-')); Object.assign(f.o, { revision: 1, iris: '1.0', xerr: 0, approved: true, owns: true, named: false, bedrock: false, refreshOk: true, down: null, fabric264: true, bsl11: false, release: null, badRelease: false, busy: false, noProfile: null }); });
+let f, dir; const web = globalThis.fetch;
+before(() => { f = fake(); globalThis.fetch = f.fetch; });
+after(() => { globalThis.fetch = web; });
+beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'mchdf-')); Object.assign(f.o, { revision: 1, iris: '1.0', down: null, fabric264: true, bsl11: false, release: null, badRelease: false, busy: false, noProfile: null }); });
 const has = (p) => readFile(join(dir, p)).then(() => true, () => false);
 const kind = (k) => (e) => e.kind === k;
 
@@ -49,7 +49,7 @@ test('스킨에서 얼굴을 자르고 모자를 겹친다', () => {
 });
 
 test('얼굴은 한 명씩 사이를 두고 묻고, 저장해 두고 하루 동안 다시 묻지 않는다', async () => {
-  const ids = [1, 2, 3].map((n) => `0000000${n}000040008000000000000000`), file = join(dir, 'faces.json'), asked = () => f.o.hits.filter((p) => p.startsWith('/sessions/')).length;
+  const ids = [1, 2, 3].map((n) => `0000000${n}000040008000000000000000`), file = join(dir, 'faces.json'), asked = () => f.o.hits.filter((u) => u.startsWith(endpoints.sessions)).length;
   let time = 1e12, drawn = 0; const make = () => faces(file, { gap: 60, now: () => time, draw: async () => `face${++drawn}` });
   f.o.hits.length = 0; f.o.noProfile = [ids[2]]; let book = await make(); const t = Date.now(), shown = [];
   await Promise.all([book.load([...ids, '00000000000000000009000000000001'], (id) => shown.push(id)), book.load(ids)]);
@@ -61,7 +61,7 @@ test('얼굴은 한 명씩 사이를 두고 묻고, 저장해 두고 하루 동�
 });
 
 test('Mojang이 너무 많이 물었다고 하면 멈추고 10분 쉰다', async () => {
-  const ids = [1, 2, 3].map((n) => `0000000${n}000040008000000000000000`), asked = () => f.o.hits.filter((p) => p.startsWith('/sessions/')).length;
+  const ids = [1, 2, 3].map((n) => `0000000${n}000040008000000000000000`), asked = () => f.o.hits.filter((u) => u.startsWith(endpoints.sessions)).length;
   let time = 1e12; const book = await faces(join(dir, 'faces.json'), { gap: 1, now: () => time, draw: async () => 'face' });
   f.o.hits.length = 0; f.o.busy = true; await book.load(ids); assert.equal(asked(), 1); f.o.busy = false;
   time += 300_000; await book.load(ids); assert.equal(asked(), 1); assert.equal(book.get(ids[0]), '');
@@ -95,7 +95,7 @@ test('게임 버전이 바뀌면 그 버전용으로 다시 받고, 없는 모�
 test('켤 때 확인하면 새 모드를 받고, 확인하지 못하면 쓰던 것을 그대로 쓴다', async () => {
   await install(f.pack(), dir); f.o.iris = '2.0'; let started = false;
   await install(f.pack(), dir); assert.ok(await has('mods/iris-1.0.jar'), '확인하지 않으면 그대로');
-  for (const down of ['/modrinth/', 'iris-2.0']) { f.o.down = (p) => p.includes(down); await install(f.pack(), dir, { check: true }); assert.deepEqual((await readdir(join(dir, 'mods'))).sort(), ['fabric-api-1.0.jar', 'iris-1.0.jar', 'sodium-0.8.jar'], down); }
+  for (const down of ['modrinth', 'iris-2.0']) { f.o.down = (p) => p.includes(down); await install(f.pack(), dir, { check: true }); assert.deepEqual((await readdir(join(dir, 'mods'))).sort(), ['fabric-api-1.0.jar', 'iris-1.0.jar', 'sodium-0.8.jar'], down); }
   f.o.down = null; await install(f.pack(), dir, { check: true, onStart: (v) => { started = v.update; } }); assert.ok(started && await has('mods/iris-2.0.jar') && !(await has('mods/iris-1.0.jar')));
   started = false; await install(f.pack(), dir, { check: true, onStart: () => { started = true; } }); assert.ok(!started, '새 것이 없으면 조용히');
 });
@@ -110,6 +110,7 @@ test('서버 버전과 새 런처를 알아본다', async () => {
   for (const [name, want] of [['Paper 26.3', '26.3'], ['26.4.1', '26.4.1'], ['Paper 1.21.11', '1.21.11'], ['Velocity 1.8.x-26.3', '26.3'], ['ViaVersion 1.21-26.3', null], ['26.4-rc-1', null], ['점검 중', null], [undefined, null]]) assert.equal(versionIn(name), want, name);
   assert.ok(newer('1.10.0', '1.9.9') && !newer('1.0.0', '1.0.0') && !newer('1.0.0', '1.0.1'));
   assert.equal(await findLauncher('1.0.0'), null); f.o.release = '1.0.0'; assert.equal(await findLauncher('1.0.0'), null); f.o.release = '1.1.0'; assert.equal((await findLauncher('1.0.0')).version, '1.1.0');
+  await download(await findLauncher('1.0.0'), join(dir, 'setup.exe')); f.o.badRelease = true; await assert.rejects(download(await findLauncher('1.0.0'), join(dir, 'bad.exe')), /checksum/); assert.ok(await has('setup.exe') && !(await has('bad.exe')), '확인값이 다른 런처는 쓰지 않는다');
 });
 
 test('받다가 끊기면 받은 파일은 남기고 이어서 받는다', async () => {
@@ -126,16 +127,24 @@ test('파일 검사는 크기가 같아도 내용이 망가진 파일을 찾아 
 });
 
 test('받은 내용이 약속한 것과 다르면 쓰지 않는다', async () => {
-  const good = f.blobs.get('/blob/client.jar'); f.blobs.set('/blob/client.jar', Buffer.from('x'.repeat(good.length)));
-  await assert.rejects(install(f.pack(), dir), /checksum/); assert.ok(!(await has('versions/26.3/26.3.jar'))); f.blobs.set('/blob/client.jar', good);
+  const client = f.file('client.jar'), good = f.blobs.get(client); f.blobs.set(client, Buffer.from('x'.repeat(good.length)));
+  await assert.rejects(install(f.pack(), dir), /checksum/); assert.ok(!(await has('versions/26.3/26.3.jar'))); f.blobs.set(client, good);
 });
 
 test('실행 명령에 서버 주소와 로그인 정보가 들어간다', async () => {
-  await install(f.pack(), dir); const plan = await readPlan(dir), session = { access: 'T', profile: { id: 'I', name: 'N' } };
+  await install(f.pack(), dir); const plan = await readPlan(dir), session = { owned: true, access: 'T', profile: { id: 'I', name: 'N' } };
   const a = buildArgs(plan, dir, { session, memory: 8, server: { host: 'play.example', port: 25565 } });
   assert.equal(a[0], '-Xmx8G'); assert.equal(a[a.indexOf('--quickPlayMultiplayer') + 1], 'play.example:25565'); assert.equal(a[a.indexOf('--accessToken') + 1], 'T');
   assert.ok(a.includes('net.fabricmc.loader.impl.launch.knot.KnotClient')); assert.ok(!a.includes('--demo') && !a.some((x) => x.includes('${')));
   assert.ok(!buildArgs(plan, dir, { session, memory: 8, server: null }).includes('--quickPlayMultiplayer'));
+});
+
+test('게임을 가진 계정인지 확인하지 않았으면 실행 명령도 만들지 않고 게임도 켜지 않는다', async () => {
+  await install(f.pack(), dir); const plan = await readPlan(dir), profile = { id: 'I', name: 'N' }, options = { memory: 8, full: false, server: null, list: f.pack().server };
+  for (const session of [undefined, null, {}, { profile }, { access: 'T', profile }, { access: 'T', owned: 'true', profile }, { owned: true, profile }]) {
+    assert.throws(() => buildArgs(plan, dir, { ...options, session }), /ownership/); await assert.rejects(start(plan, dir, { ...options, session }), /ownership/);
+  }
+  assert.ok(!(await has('launcher/game.log')) && !(await has('options.txt')));
 });
 
 test('게임 설정은 필요한 줄만 바꾼다', async () => {
@@ -154,29 +163,20 @@ test('셰이더를 받아서 Iris 설정에 적는다', async () => {
   await assert.rejects(getShader('rethinking', f.pack(), dir));
 });
 
-test('로그인하고, 문제마다 알맞은 까닭을 알려 준다', async () => {
-  const b = { ...auth.begin('client', 'http://localhost:1'), code: 'good' }; assert.equal(auth.answer('/other?code=1', b.state), null); assert.equal(auth.answer('/?code=good&state=other', b.state), null); assert.equal(auth.answer(`/?code=good&state=${b.state}`, b.state), 'good');
-  assert.throws(() => auth.answer(`/?state=${b.state}`, b.state), kind('loginFail')); assert.throws(() => auth.answer(`/?error=access_denied&state=${b.state}`, b.state), kind('closed'));
-  const s = await auth.finish('client', b); assert.deepEqual([s.profile.name, s.profile.slim, s.access], ['MCHDF', true, 'token-mc']);
-  assert.equal(await auth.refresh('client', s), s); assert.equal((await auth.refresh('client', { ...s, until: 0 })).access, 'token-mc');
-  for (const [change, want] of [[{ owns: false }, 'noGame'], [{ owns: false, named: true }, 'noGame'], [{ owns: false, named: true, bedrock: true }, 'noGame'], [{ approved: false }, 'notReady'], [{ xerr: 2148916233 }, 'noGame'], [{ xerr: 2148916238 }, 'xbox']]) { Object.assign(f.o, { owns: true, named: false, bedrock: false, approved: true, xerr: 0 }, change); await assert.rejects(auth.finish('client', b), kind(want)); }
-  // 소유를 확인하지 않은 로그인은 남아 있어도 다시 확인해요.
-  Object.assign(f.o, { xerr: 0, owns: false }); await assert.rejects(auth.refresh('client', { ...s, owned: undefined }), kind('noGame')); f.o.owns = true;
-  f.o.refreshOk = false; await assert.rejects(auth.refresh('client', { ...s, until: 0 }), kind('expired'));
-  f.o.down = () => true; await assert.rejects(auth.finish('client', b), kind('offline'));
+test('접속하는 주소는 정해진 곳뿐이고 바꿀 수 없으며, 앱 코드에 숨은 실행 옵션이 없다', async () => {
+  assert.throws(() => { endpoints.msAuth = 'http://127.0.0.1'; }, TypeError); assert.throws(() => { endpoints.other = 'x'; }, TypeError);
+  assert.ok(Object.values(endpoints).every((u) => u.startsWith('https://')));
+  assert.deepEqual([...new Set(Object.values(endpoints).map((u) => new URL(u).hostname))].sort(), ['api.github.com', 'api.minecraftservices.com', 'api.modrinth.com', 'login.microsoftonline.com', 'meta.fabricmc.net', 'piston-meta.mojang.com', 'raw.githubusercontent.com', 'resources.download.minecraft.net', 'sessionserver.mojang.com', 'user.auth.xboxlive.com', 'xsts.auth.xboxlive.com']);
+  const main = new URL('../src/main/', import.meta.url); for (const name of await readdir(main)) assert.doesNotMatch(await readFile(new URL(name, main), 'utf8'), /process\.(env|argv)|commandLine/, name);
 });
 
-test('브라우저에서 돌아온 코드를 받고, 그만두거나 오래 걸리면 끝낸다', async () => {
-  const visit = (q) => async (url) => { const u = new URL(url).searchParams; setTimeout(() => fetch(`${u.get('redirect_uri')}/?${q(u.get('state'))}`).catch(() => {})); };
-  const a = await auth.askBrowser('client', { open: visit((s) => `code=good&state=${s}`) }); assert.equal(a.code, 'good'); assert.match(a.redirect, /^http:\/\/localhost:\d+$/);
-  await assert.rejects(auth.askBrowser('client', { open: visit((s) => `error=access_denied&state=${s}`) }), kind('closed'));
-  await assert.rejects(auth.askBrowser('client', { open: visit(() => 'code=good&state=other'), limit: 200 }), kind('closed'));
-  const stop = new AbortController(); await assert.rejects(auth.askBrowser('client', { signal: stop.signal, open: async () => stop.abort(new Error('stopped')) }), /stopped/);
+test('어느 서버에든 런처의 이름을 밝힌다', async () => {
+  f.o.agents.clear(); await install(f.pack(), dir); const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')); assert.deepEqual([...f.o.agents], [`MCHDF/mchdf-launcher/${version}`]);
 });
 
-test('진짜 주소와 가짜 로그인 주소를 섞을 수 없고, 런처의 이름을 밝힌다', async () => {
-  assert.throws(() => set({ msAuth: f.endpoints.msAuth })); assert.throws(() => set({ ...f.endpoints, versions: 'https://piston-meta.mojang.com/x' }));
-  await install(f.pack(), dir); assert.ok([...f.o.agents].some((x) => /^MCHDF\/mchdf-launcher\/\d/.test(x))); assert.ok(![...f.o.agents].some((x) => /^minecraft-launcher/.test(x)));
+test('문의할 이메일이 앱과 문서에 똑같이 적혀 있다', async () => {
+  const read = (name) => readFile(new URL(`../${name}`, import.meta.url), 'utf8'), { contact } = JSON.parse(await read('pack.json'));
+  assert.match(contact ?? '', /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/, 'pack.json의 contact'); for (const name of ['README.md', 'TERMS.md', 'PRIVACY.md', 'SECURITY.md']) assert.ok((await read(name)).includes(contact), name);
 });
 
 test('오류 기록에서 로그인 토큰을 가린다', async () => {
@@ -188,6 +188,6 @@ test('작은 규칙들', async () => {
   assert.ok(allowed([{ action: 'allow' }, { action: 'disallow', os: { name: 'osx' } }], { platform: 'win32' })); assert.ok(!allowed([{ action: 'allow', os: { arch: 'x86' } }], { platform: 'win32', arch: 'x64' }));
   assert.deepEqual(memoryLimits(16 * 2 ** 30), { max: 14, best: 8 }); assert.deepEqual(memoryLimits(8 * 2 ** 30), { max: 6, best: 4 }); assert.deepEqual(memoryLimits(4 * 2 ** 30), { max: 3, best: 3 });
   assert.deepEqual(clean({ memory: 99, shader: 'x', full: 'y' }, { max: 14, best: 8 }, 'D'), { memory: 14, full: false, join: true, hide: true, shader: 'off', dir: 'D' });
-  assert.ok(valid(JSON.parse(await readFile(new URL('../pack.json', import.meta.url), 'utf8')))); assert.ok(!valid({ ...f.pack(), minecraft: '../x' }));
+  assert.ok(valid(JSON.parse(await readFile(new URL('../pack.json', import.meta.url), 'utf8')))); assert.ok(!valid({ ...f.pack(), minecraft: '../x' })); assert.ok(valid({ ...f.pack(), contact: 'help@server.example' }) && !valid({ ...f.pack(), contact: 'server.example' }));
   f.o.revision = 100005; assert.equal((await loadPack(join(dir, 'pack.json'))).revision, 100005); f.o.down = () => true; assert.equal((await loadPack(join(dir, 'pack.json'))).revision, 100005, '인터넷이 끊기면 마지막으로 받은 것');
 });

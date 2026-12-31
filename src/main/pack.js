@@ -10,6 +10,7 @@ export function valid(p) {
   return !!p && Number.isInteger(p.revision) && id.test(p.minecraft ?? '') && id.test(p.fabricLoader ?? '')
     && /^[\w.-]+$/.test(p.server?.host ?? '') && Number.isInteger(p.server?.port)
     && Array.isArray(p.mods) && p.mods.every((m) => id.test(m))
+    && (p.contact === undefined || /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(p.contact))
     && typeof p.microsoftClientId === 'string' && typeof p.shaders === 'object' && p.shaders !== null;
 }
 

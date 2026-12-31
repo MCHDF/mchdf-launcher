@@ -124,7 +124,13 @@ a.pbtn,a.pbtn:hover{color:#FFFFFF}
 .preview img[data-on=true]{opacity:1}
 .preview img.tower{object-position:36% 50%}
 .about small{margin-left:12px;font-size:14px;font-weight:500;color:#DDD8E4}
-.ver{position:absolute;left:180px;bottom:12px;margin:0;font-size:14px;line-height:73px;font-weight:500;color:#DDD8E4}
+.ver{position:absolute;left:180px;bottom:72px;display:flex;gap:18px;margin:0;font-size:14px;line-height:20px;font-weight:500;white-space:nowrap;color:#DDD8E4}
+.link{display:inline;padding:0;border:0;border-radius:2px;background:none;color:#FFFFFF;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.link:hover{text-decoration-thickness:2px}
+.link:focus-visible{outline:3px solid #FFFFFF;outline-offset:3px}
+/* 공식 제품이 아니라는 안내. 어느 화면에서나 같은 자리에 늘 보여요. */
+.legal{position:absolute;left:180px;bottom:29px;color:#FFFFFF;font-size:13px;line-height:19px;font-weight:500;white-space:nowrap;pointer-events:none;text-shadow:0 1px 2px rgba(16,12,22,.9),0 0 8px rgba(16,12,22,.85)}
+.legal p{margin:0}
 .seg button:focus-visible,.act:focus-visible,.mem input:focus-visible{outline:3px solid #FFFFFF;outline-offset:3px}
 .play{transition:transform .08s,box-shadow .08s,filter .12s}
 .play:hover{filter:brightness(.93)}

@@ -4,7 +4,9 @@ import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
 import { allowed } from './install.js';
 
+// 게임을 가진 계정인지 확인을 마친 로그인이 아니면 실행 명령을 만들지 않아요.
 export function buildArgs(plan, root, { session, memory, server, clientId = '', version = '1.0.0' }) {
+  if (session?.owned !== true || !session.access) throw new Error('ownership is not verified');
   const at = (p) => join(root, ...p.split('/')), l = plan.launch;
   const values = {
     auth_player_name: session.profile.name, auth_uuid: session.profile.id, auth_access_token: session.access, auth_xuid: '', clientid: clientId, user_type: 'msa',
@@ -34,12 +36,13 @@ export async function writeServers(root, { name, host, port }) {
 }
 
 export async function start(plan, root, options) {
+  const args = buildArgs(plan, root, options);
   await mkdir(join(root, 'launcher/natives'), { recursive: true });
   await writeOptions(root, options); await writeServers(root, options.list);
   const file = join(root, 'launcher/game.log'), log = openSync(file, 'w');
   try {
     // 런처를 꺼도 게임은 계속되도록 따로 띄워요.
-    const child = spawn(join(root, ...plan.java.split('/')), buildArgs(plan, root, options), { cwd: root, detached: true, stdio: ['ignore', log, log], windowsHide: true });
+    const child = spawn(join(root, ...plan.java.split('/')), args, { cwd: root, detached: true, stdio: ['ignore', log, log], windowsHide: true });
     await new Promise((ok, no) => { child.once('spawn', ok); child.once('error', no); });
     child.unref();
     return { child, log: file, at: Date.now() };
